@@ -9,6 +9,7 @@ const SEED := [
 ]
 const SEED_HABITAT := Rect2i(6, 8, 3, 3)  # a small wood-fence habitat on the path
 const SEED_GAPS := [6, 7, 8]  # path x missing on y=11 in the run-down start
+const SEED_PARK := {"zoo_gate": "park_gate", "pond": "park_pond", "tree": "park_tree", "builder_shed": "park_shed", "path": "park_path"}  # run-down start: the neutral pack
 # Bot "friends" stand in for real ones: every SEND_EVERY ticks one sends a mixed group into your park.
 const BOTS := ["Mia", "Theo"]
 const SEND_EVERY := 30 * ParkSim.TPS
@@ -57,7 +58,7 @@ var _struck := false    # we did a crime in person this (live) visit: Back home 
 var _walking_out := false
 var _present: Array = []  # names of the characters in our park but ours, last frame (arrive / leave toasts)
 
-## T cycles the active theme (zoo → festival → cinema → amusement → conference); the build bar follows, placed buildings stay.
+## T cycles the active theme (park → zoo → festival → cinema → amusement → conference); the build bar follows, placed buildings stay.
 ## Esc leaves place mode, or closes the card in Select mode. 1/2/3 while placing pick a size variant.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
@@ -239,16 +240,19 @@ func _ready() -> void:
 ## no shops, no habitat, and closed until it opens.
 func _seed(full: bool) -> void:
 	zoo.map.money = 1 << 30  # seed without running out
+	if not full:
+		Buildings.use("park")
+	var id := func(z: String) -> String: return z if full else SEED_PARK[z]
 	for s in SEED:
 		if full or Buildings.get_def(s[0])["role"] != "shop":
-			zoo.map.place(s[0], s[1])
+			zoo.map.place(id.call(s[0]), s[1])
 	if full:
 		var hab := zoo.map.paint("habitat", SEED_HABITAT)
 		for i in 2:
 			zoo.map.buy_animal(hab, "red_panda")
 	for x in range(5, 16):
 		if full or not x in SEED_GAPS:
-			zoo.map.place("path", Vector2i(x, 11))
+			zoo.map.place(id.call("path"), Vector2i(x, 11))
 	zoo.map.money = ParkMap.START_MONEY  # the seeded zoo is free
 	sim = ParkSim.new(zoo.map, 1)
 	if not full:
@@ -267,13 +271,12 @@ func _notification(what: int) -> void:
 	if what == NOTIFICATION_WM_CLOSE_REQUEST:
 		save()
 
-## F9, confirmed: forget the saved park and start over from the seeded one in the default theme.
+## F9, confirmed: forget the saved park and start over from the run-down one in the neutral park pack.
 func new_park() -> void:
 	if save_path != "":
 		DirAccess.remove_absolute(save_path)
 	save_path = ""  # this instance must not save the old park on its way out
-	Buildings.use("zoo")
-	get_tree().reload_current_scene()
+	get_tree().reload_current_scene()  # _seed's run-down start switches to the park pack
 
 func _process(delta: float) -> void:
 	AnimalView.speed = 1 if visiting else hud.speed  # animals follow the sim's speed, like walkers

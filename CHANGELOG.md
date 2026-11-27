@@ -23,6 +23,8 @@ and the game shows the latest entry in its "What's new" card.
 - **Charm view explains itself:** its legend names the three colours (dull, pleasant, lovely) and says what raises and
   lowers charm. Hover a path in charm view to see why it scores what it does (decor, water, variety, open space, the
   same building repeated, clutter, litter, wrecks). The ♥ and ~ over guests after a stroll are bigger.
+- **A new park is a plain park:** it starts in a neutral park set (gate, path, tree, bench, pond, snack cart in three
+  sizes, builder shed) instead of the zoo. T cycles through it along with the other themes.
 
 ## [0.5.0] - 2026-11-27: Progression and polish
 

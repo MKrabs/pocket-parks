@@ -50,7 +50,7 @@ const CRIMES := {"hooligan": "Wreck", "litterbug": "Litter", "thief": "Steal", "
 const BAN_DAYS := 3     # guard catches blacklist for the host's default (ban_days), starting here
 const BAN_MAX := 7
 # Construction (docs/design/game.md → Building). Seconds by building id, else by role, else 20 s per footprint side.
-const BUILD_SECONDS := {"path": 0.0, "entrance": 0.0, "decor": 5.0, "shop": 20.0, "pond": 40.0}
+const BUILD_SECONDS := {"path": 0.0, "entrance": 0.0, "decor": 5.0, "shop": 20.0, "pond": 40.0, "park_pond": 40.0}
 const FENCE_SECONDS := 1.5  # habitat fence: per side of its outline (a 3×3 is 12 sides, 18 s)
 const LEVEL_TIME :=[1.0, 1.5, 2.5]  # × build time for building level 1 / upgrading to 2 / to 3
 const BUILDER_SPEED := 0.15

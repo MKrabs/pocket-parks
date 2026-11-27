@@ -20,7 +20,7 @@ func _init() -> void:
 		rng.seed = s
 		for o in Visit.offers(rng):
 			seen[o["theme"]] = true
-	ok(seen.size() == Buildings.themes().size(), "every theme comes up on offer: %s" % [seen.keys()])
+	ok(seen.size() == Buildings.themes().size() - 1 and not seen.has("park"), "every theme but the neutral park comes up on offer: %s" % [seen.keys()])
 	for o in offers:
 		ok(o["guards"] >= 0 and o["guards"] <= 3, "0-3 guards")
 	ok(Visit.open(offers[0])[1].staff.size() == offers[0]["guards"], "guards hired in the visited park")

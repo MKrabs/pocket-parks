@@ -9,7 +9,7 @@ func done() -> void:
 
 func _init() -> void:
 	var seen := {}
-	ok(Buildings.themes().keys() == ["zoo", "festival", "cinema", "amusement", "conference"], "five themes, in T order")
+	ok(Buildings.themes().keys() == ["park", "zoo", "festival", "cinema", "amusement", "conference"], "six themes, in T order")
 	ok(Buildings.get_def("conf_stage")["footprint"] == Vector2i(3, 2), "Main Stage is 3x2")
 	ok(Specialties.required("conf_stage") == "tech" and Specialties.for_theme("conference").has("tech")
 		and not Specialties.for_theme("zoo").has("tech"), "Tech: conference only, needed for the Main Stage")

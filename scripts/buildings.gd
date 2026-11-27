@@ -15,7 +15,7 @@ static var _families: Dictionary = {}  # building id -> its variants list, for i
 
 static func themes() -> Dictionary:
 	if _themes.is_empty():
-		_themes = {"zoo": ZooTheme.catalog(), "festival": FestivalTheme.catalog(), "cinema": CinemaTheme.catalog(),
+		_themes = {"park": ParkTheme.catalog(), "zoo": ZooTheme.catalog(), "festival": FestivalTheme.catalog(), "cinema": CinemaTheme.catalog(),
 			"amusement": AmusementTheme.catalog(), "conference": ConferenceTheme.catalog()}
 		_defs = Animals.ITEMS.duplicate()
 		for t: Dictionary in _themes.values():
