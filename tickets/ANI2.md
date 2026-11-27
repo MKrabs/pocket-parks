@@ -1,13 +1,13 @@
 ---
 id: ANI2
 title: Animal flow: show only what you can buy, a stocked habitat shows its animals
-status: todo
+status: doing
 deps: FIX1
 area: zoo
 parent: 0.7
 human: false
-owner: 
-since: 
+owner: worker-ANI2
+since: 2026-11-27T18:43:57
 ---
 ## Goal
 From the owner's GATE6 notes:

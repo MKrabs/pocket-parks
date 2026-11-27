@@ -1,13 +1,13 @@
 ---
 id: ONB2
 title: Goal card and the caretaker
-status: todo
+status: doing
 deps: NEU1
 area: onboarding
 parent: 0.7
 human: false
-owner: 
-since: 
+owner: worker-ONB2
+since: 2026-11-27T18:43:59
 ---
 ## Goal
 `docs/design/game.md` → "First start", the caretaker and the 6 goals. Goal 6 is *Choose your direction*: a small card
