@@ -360,8 +360,6 @@ func step() -> void:
 		if closed[o] <= tick:
 			closed.erase(o)
 	_step_builders()
-	if not open and not closed.has(_entrance) and not _targets.is_empty():
-		open = true  # ponytail: a repaired, connected gate opens the park until ONB2's Open button calls open_park()
 	if open and not _gate.is_empty() and tick % SEND_GAP == 0 and _entrance.x >= 0:
 		var p: Array = _gate.pop_front()
 		_spawn(p[0], p[1])

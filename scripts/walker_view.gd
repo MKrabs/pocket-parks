@@ -21,6 +21,8 @@ var _hops: Dictionary = {}  # staff index -> time its hop started
 var _bubbles: Dictionary = {}  # avatar name -> its speech Bubble (one each, the newest line)
 const BUBBLE_TIME := 5.0
 const BUBBLE_WIDTH := 130.0  # world px before the line wraps
+const KEEPER := "Caretaker"
+var keeper := {}  # the first-start caretaker, drawn like a character and never moving: {pos}; {} = none
 
 ## A speech bubble over `name`'s character for BUBBLE_TIME s (pops in, vanishes). A newer line replaces it.
 func say(name: String, text: String) -> void:
@@ -68,12 +70,15 @@ func _process(delta: float) -> void:
 	for g in sim.guests:
 		if g["state"] != "visit":  # inside the building
 			_row(g["pos"]).append(["guest", g])
-	for a in sim.avatars:
+	var people := sim.avatars.duplicate()
+	if not keeper.is_empty():
+		people.append(keeper.merged({"name": KEEPER, "color": Palette.CLAY, "path": []}))
+	for a in people:
 		_row(a["pos"]).append(["avatar", a])
 	for n: String in _bubbles:
 		var b: Node2D = _bubbles[n]
 		b.hide()
-		for a in sim.avatars:
+		for a in people:
 			if a.get("label", a["name"]) == n:  # chat lines carry the shown name
 				b.position = IsoGrid.project(a["pos"]) - Vector2(0, LIFT + 40.0)
 				b.show()

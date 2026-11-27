@@ -57,6 +57,11 @@ var _ban_told := false  # this visit's "you're blacklisted here" toast is out
 var _struck := false    # we did a crime in person this (live) visit: Back home walks out through the gate first
 var _walking_out := false
 var _present: Array = []  # names of the characters in our park but ours, last frame (arrive / leave toasts)
+var goals := Goals.new()  # first-start goals; all done for tests, shots and saves from before them
+var goal_card := GoalCard.new()
+const LINE_EVERY := 20.0  # s between repeats of the caretaker's line while a goal waits
+const KEEPER_AT := Vector2(0.0, 2.0)  # the caretaker stands beside the gate, off the path (cells)
+var _line_in := 1.0  # s until the caretaker says the current goal's line
 
 ## T cycles the active theme (park → zoo → festival → cinema → amusement → conference); the build bar follows, placed buildings stay.
 ## Esc leaves place mode, or closes the card in Select mode. 1/2/3 while placing pick a size variant.
@@ -121,8 +126,12 @@ func _ready() -> void:
 		save_path = OS.get_environment("PARK_SAVE") if OS.has_environment("PARK_SAVE") else SaveGame.PATH  # a second window on one machine
 	var saved := SaveGame.read(save_path) if save_path != "" else {}
 	if saved.is_empty():
-		_seed(not run_down and save_path == "")  # tests and shots keep the finished park
+		var full := not run_down and save_path == ""  # tests and shots keep the finished park
+		_seed(full)
+		if full:
+			goals.step = Goals.LIST.size()
 	else:
+		goals = Goals.of(saved.get("goals", {}))
 		Buildings.use(saved["theme"])
 		sim = SaveGame.restore(saved, zoo.map)
 		hud.day = saved["day"]
@@ -174,7 +183,21 @@ func _ready() -> void:
 	hud.new_park.connect(new_park)
 	hud.name_pressed.connect(open_identity)
 	hud.set_identity(net.park_name, IdentityCard.colour_of(net.colour))
+	hud.goal_card = goal_card
+	goal_card.open_pressed.connect(sim.open_park)
+	goal_card.skip_pressed.connect(func() -> void:
+		goals.skip(sim)
+		if net.nick == "":
+			open_identity("Name your park")
+		_goal_changed())
+	goal_card.picked.connect(func(theme: String) -> void:
+		goals.choose(theme)
+		net.theme = theme
+		bar.fill())
 	add_child(hud)
+	goal_card.show_goal(goals)
+	if not goals.finished():
+		walkers.keeper = {"pos": Vector2(sim._entrance) + KEEPER_AT}
 	identity.saved.connect(func(nick: String, park: String, colour: String) -> void:
 		net.nick = nick
 		net.park_name = park
@@ -186,8 +209,8 @@ func _ready() -> void:
 				a["color"] = net.color
 		save())
 	add_child(identity)
-	if save_path != "" and net.nick == "":
-		open_identity.call_deferred()  # first start (or a save from before SOC1): choose who you are
+	if save_path != "" and net.nick == "" and goals.finished():
+		open_identity.call_deferred()  # a save from before SOC1: choose who you are (a new park asks after goal 1)
 	elif save_path != "" and Changelog.should_show(seen_version, Changelog.version(), saved.is_empty()):
 		hud.open_whats_new.call_deferred()
 	seen_version = Changelog.version()
@@ -265,6 +288,7 @@ func save() -> void:
 		var d := SaveGame.pack(zoo.map, sim, hud.day, bar.stolen, net.state())
 		d["bar_pinned"] = bar.pinned  # ponytail: a UI pref riding in the park save; own settings file if more prefs come
 		d["seen_version"] = seen_version
+		d["goals"] = goals.state()
 		SaveGame.write(save_path, d)
 
 func _notification(what: int) -> void:
@@ -310,6 +334,7 @@ func _process(delta: float) -> void:
 		visit_panel.show_here(Net.others(here(), net.player))
 	else:
 		_hover(get_global_mouse_position(), get_viewport().get_mouse_position())
+		_tick_goals(delta)
 	var me := my_avatar()
 	if me.is_empty() or not follow or transition.visible:
 		_chasing = false
@@ -317,6 +342,29 @@ func _process(delta: float) -> void:
 		var at := IsoGrid.project(me["pos"])
 		cam.position = cam.position.lerp(at, 1.0 - exp(-FOLLOW_RATE * delta))
 		_chasing = not me["path"].is_empty() or cam.position.distance_to(at) > 2.0
+
+## First-start goals: pay and move on when the current one is met (goal 1 then asks for the park's name), and the
+## caretaker says the waiting goal's line every LINE_EVERY s.
+func _tick_goals(delta: float) -> void:
+	if goals.finished():
+		return
+	if goals.check(zoo.map, sim):
+		if goals.step == 1:
+			open_identity("Name your park")
+		_goal_changed()
+		return
+	_line_in -= delta
+	if _line_in <= 0.0:
+		_line_in = LINE_EVERY
+		walkers.say(WalkerView.KEEPER, Goals.LIST[goals.step]["line"])
+
+func _goal_changed() -> void:
+	goal_card.show_goal(goals)
+	_line_in = 0.8
+	save()
+	if goals.finished():
+		walkers.say(WalkerView.KEEPER, Goals.FAREWELL)
+		get_tree().create_timer(WalkerView.BUBBLE_TIME).timeout.connect(func() -> void: walkers.keeper = {})
 
 ## Who is in our park in person: the HUD chip, and a toast as each one arrives or leaves (only while we're home).
 func _presence(list: Array) -> void:
@@ -432,9 +480,9 @@ func visit(offer: Dictionary) -> void:
 	_enter_visit(offer["name"])
 
 ## The identity card, filled with who we are now (a first start suggests the login as the name).
-func open_identity() -> void:
+func open_identity(title := "Who are you?") -> void:
 	var login := OS.get_environment("USER") if OS.has_environment("USER") else OS.get_environment("USERNAME")
-	identity.open(net.nick if net.nick != "" else login.capitalize().left(IdentityCard.NAME_MAX), net.park_name, net.colour)
+	identity.open(net.nick if net.nick != "" else login.capitalize().left(IdentityCard.NAME_MAX), net.park_name, net.colour, title)
 
 ## The Visit picker, with our own address for a friend to type.
 func open_picker() -> void:
