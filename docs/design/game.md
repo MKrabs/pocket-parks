@@ -204,18 +204,38 @@ The build bar **auto-hides**:
   release with notes.
 - The game shows its version and a **"What's new"** card: once after an update, and any time from the version label.
 
-## Roadmap (updated 2026-11-27, night)
+## First start (Decided by owner 2026-11-27; steps and numbers are Defaults)
+A new player gets a **run-down park and a caretaker**, not a finished zoo and a form. The tutorial teaches the verbs
+(repair, path, build, open, decorate); strategy (charm, specialties, crime, sending) is found by playing.
+- **Only for a new park.** Existing saves never see it. F9 (new park) starts it again. A **Skip** on the goal card
+  marks every goal done.
+- **The run-down start:** today's seeded layout with the gate **wrecked**, gaps in the path, no snack stands and no
+  habitat. The builder shed and its builder are there. $500. The gate is **closed**: no guests arrive until goal 4.
+- **The caretaker:** a bean standing by the gate. One speech-bubble line per goal, nothing to click through.
+- **Goals:** a small card under the park name shows the current goal and its reward (money or XP):
+  1. *Repair the gate* (its pin → Repair): pins, builders, time. Then the **identity card opens as "Name your park"**.
+  2. *Connect the gate to the path*: paths.
+  3. *Build a snack stand*: the bar and placing.
+  4. *Open the gate*: the first guests and the first end-of-day card.
+  5. *Plant a tree beside a path*: the first ♥, and a hint at C (charm view).
+  6. *Paint a habitat and buy an animal*. Then: "It's yours now." The card goes away.
+- **Systems arrive over time:** bot friends send only honest guests until **day 3**. The first bad actor gets a
+  caretaker line ("Some guests aren't who they seem. A guard helps."). The **Visit** button appears once the goals are
+  done.
+- **Default:** the start stays the zoo theme on the meadow. When TREE and BIOME are designed, only the start map and its
+  dressing change; the goals stay.
+
+## Roadmap (updated 2026-11-27, evening)
 **Done:**
 - 0.1: everything up to the local network;
-- 0.2: the social layer: identity, characters, chat, presence, send limits, in-person mischief, blacklist.
+- 0.2: the social layer: identity, characters, chat, presence, send limits, in-person mischief, blacklist;
+- 0.3–0.6: charm, shapes, bottom bar, variants, habitats and animals, progression, three more themes (released up to 0.5.0).
 
-**Next, in order** (no owner test needed in between; the owner judges at the end)
-1. **0.3, a nicer park:** park charm and strolls, the shape-language rework, the auto-hiding bottom bar, building
-   variants, the changelog and "What's new".
-2. **0.4, habitats and animals:** painting habitats, fence types, 9 animals with needs, habitat decor.
-3. **0.5, progression:** builders earn XP and level up their specialty (×1.5 / ×2 / ×3), and the park level unlocks
-   animals, fence types and variants.
-4. **0.6, themes:** amusement park (rollercoasters), conference with booths, the food festival in full.
+**Next**
+1. **0.7, first start:** the onboarding above, before friends play.
+
+**Ideas, not designed yet** (tickets): park directions as a skill tree (TREE), biomes (BIOME), an earned premium
+currency (PREM), starting as a visitor in a grand park (VISIT0).
 
 **Parked**
 - Lending builders between friends. Edge cases: a dropped connection or a player leaving mid-job. Revisit with a design
