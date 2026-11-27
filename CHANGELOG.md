@@ -20,6 +20,9 @@ and the game shows the latest entry in its "What's new" card.
 - Animals stay inside L- and U-shaped habitats: they walk round the bend instead of across the fence.
 - Animals stop when the game is paused and hurry along on fast speed, like everyone else.
 - The placing ghost of bigger buildings and habitat items sits centred on the cursor, and the click builds it right there.
+- **Charm view explains itself:** its legend names the three colours (dull, pleasant, lovely) and says what raises and
+  lowers charm. Hover a path in charm view to see why it scores what it does (decor, water, variety, open space, the
+  same building repeated, clutter, litter, wrecks). The ♥ and ~ over guests after a stroll are bigger.
 
 ## [0.5.0] - 2026-11-27: Progression and polish
 

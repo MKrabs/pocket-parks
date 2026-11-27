@@ -281,16 +281,24 @@ static func charm_word(c: float) -> String:
 	return "lovely" if c >= LOVELY else "dull" if c <= DULL else "pleasant"
 
 func _charm_of(cell: Vector2i) -> float:
+	var t := charm_terms(cell)
+	return clampf(t.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0), -1.0, 1.0)
+
+## What makes up path tile `cell`'s charm, in the order the charm view lists them: term -> value (sum = charm, before
+## the -1..1 clamp).
+func charm_terms(cell: Vector2i) -> Dictionary:
 	var free := 0
 	var seen := {}  # origin -> true, each building in view once
-	var c := 0.0
+	var litt := 0.0
+	var wreck := 0.0
+	var rep := 0.0
 	for dx in range(-CHARM_REACH, CHARM_REACH + 1):
 		for dy in range(-CHARM_REACH, CHARM_REACH + 1):
 			var k := cell + Vector2i(dx, dy)
 			if not IsoGrid.in_bounds(k):
 				continue
 			if litter.has(k):
-				c -= CHARM_LITTER
+				litt -= CHARM_LITTER
 			if not _map.occupied.has(k):
 				free += 1
 			else:
@@ -304,7 +312,7 @@ func _charm_of(cell: Vector2i) -> float:
 		if d["role"] == "path" or d["role"] == "entrance":
 			continue
 		if closed.has(o):
-			c -= CHARM_WRECKED
+			wreck -= CHARM_WRECKED
 		water = water or d.get("specialty", "") == "water"
 		for it: Dictionary in _map.habitats.get(o, {}).get("items", []):  # habitat decor in view counts like decor
 			if it["cells"].any(func(k: Vector2i) -> bool: return absi(k.x - cell.x) <= CHARM_REACH and absi(k.y - cell.y) <= CHARM_REACH):
@@ -313,14 +321,18 @@ func _charm_of(cell: Vector2i) -> float:
 		if d["role"] == "decor":
 			decor += d["appeal"]
 		elif ids.has(id):
-			c -= CHARM_REPEAT
+			rep -= CHARM_REPEAT
 		ids[id] = true
-	c += minf(decor * CHARM_DECOR, CHARM_DECOR_MAX)
-	c += CHARM_WATER if water else 0.0
-	c += minf(maxi(ids.size() - 1, 0) * CHARM_VARIETY, CHARM_VARIETY_MAX)
-	c += CHARM_GRASS * minf(float(free) / CHARM_GRASS_FULL, 1.0)
-	c -= CHARM_PACKED if free < CHARM_PACKED_BELOW else 0.0
-	return clampf(c, -1.0, 1.0)
+	return {
+		"decor": minf(decor * CHARM_DECOR, CHARM_DECOR_MAX),
+		"water": CHARM_WATER if water else 0.0,
+		"variety": minf(maxi(ids.size() - 1, 0) * CHARM_VARIETY, CHARM_VARIETY_MAX),
+		"open space": CHARM_GRASS * minf(float(free) / CHARM_GRASS_FULL, 1.0),
+		"same building repeated": rep,
+		"clutter": -CHARM_PACKED if free < CHARM_PACKED_BELOW else 0.0,
+		"litter": litt,
+		"wrecked": wreck,
+	}
 
 ## What share of a price `g` pays at a shop: 0 = skipped. Mood curve, then the stroll bonus.
 func spend_factor(g: Dictionary) -> float:

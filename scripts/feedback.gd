@@ -38,9 +38,12 @@ func _process(delta: float) -> void:
 		stroll_mark(s["pos"], s["stroll"] == "lovely")
 	_str = sim.strolls.size()
 
-## A small cloud puff over a guest's head: a CORAL ♥ after a lovely stroll, a STONE ~ after a dull one.
+const STROLL_MARK := 1.8  # size of the ♥ / ~ puff, readable at normal zoom
+
+## A cloud puff over a guest's head: a CORAL ♥ after a lovely stroll, a STONE ~ after a dull one.
 func stroll_mark(pos: Vector2, lovely: bool) -> void:
 	var m := shape(func(ci: Node2D) -> void:
+		ci.draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE * STROLL_MARK)
 		ci.draw_colored_polygon(Squircle.points(Vector2(0, 1), Vector2(9, 8), Puff.ROUND, 32), Palette.CLOUD_SHADOW)
 		ci.draw_colored_polygon(Squircle.points(Vector2.ZERO, Vector2(9, 8), Puff.ROUND, 32), Palette.CLOUD)
 		if lovely:
@@ -54,7 +57,7 @@ func stroll_mark(pos: Vector2, lovely: bool) -> void:
 				var t := i / 12.0
 				wave.append(Vector2(lerpf(-5.0, 5.0, t), -sin(t * TAU) * 1.8))
 			ci.draw_polyline(wave, Palette.shade(Palette.STONE, 0.22), 2.2, true))
-	m.position = IsoGrid.project(pos) - Vector2(0, WalkerView.LIFT + 24)
+	m.position = IsoGrid.project(pos) - Vector2(0, WalkerView.LIFT + 30)
 	add_child(m)
 	var t := Motion.pop(m)
 	t.parallel().tween_property(m, "position:y", m.position.y - Motion.STROLL_RISE, Motion.STROLL_TIME).set_ease(Tween.EASE_OUT)

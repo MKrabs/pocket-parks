@@ -1,6 +1,6 @@
 extends SceneTree
 # Showcase: charm view on the start park with a paved, stand-lined dull corner (left) and a leafy lovely stretch (right),
-# a guest's ♥ and ~ stroll marks, and the card of a dull-path stand. ./gd shot shots/CH2.png 3 res://tests/show_charm.gd
+# a guest's ♥ and ~ stroll marks, the legend and a hovered path's breakdown. ./gd shot shots/CHV2.png 3 res://tests/show_charm.gd
 
 var main: Node2D
 var _t := 0.0
@@ -32,7 +32,8 @@ func _process(delta: float) -> bool:
 		main.cam.zoom = Vector2(1.7, 1.7)
 		main.cam.position = IsoGrid.project(Vector2(10.5, 11.5))
 		main.charm.toggle()
-		main.card.show_building(Vector2i(8, 15))
+	if _set and _t > 0.5:  # hover a paved path tile: its charm breakdown
+		main.get_viewport().warp_mouse(main.get_viewport().get_canvas_transform() * IsoGrid.project(Vector2(6, 13)))
 	if _set and not _marked and _t > 2.5:
 		_marked = true
 		main.fx.stroll_mark(Vector2(14, 11), true)
