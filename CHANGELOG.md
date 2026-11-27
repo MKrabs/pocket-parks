@@ -16,6 +16,10 @@ and the game shows the latest entry in its "What's new" card.
 ### Fixed
 - Cards, bars and buttons now own the mouse: scrolling a card no longer zooms the map at its ends, and hovering a
   panel no longer shows tooltips or highlights of the buildings behind it.
+### Fixed
+- Animals stay inside L- and U-shaped habitats: they walk round the bend instead of across the fence.
+- Animals stop when the game is paused and hurry along on fast speed, like everyone else.
+- The placing ghost of bigger buildings and habitat items sits centred on the cursor, and the click builds it right there.
 
 ## [0.5.0] - 2026-11-27: Progression and polish
 

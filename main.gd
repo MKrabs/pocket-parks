@@ -276,6 +276,7 @@ func new_park() -> void:
 	get_tree().reload_current_scene()
 
 func _process(delta: float) -> void:
+	AnimalView.speed = 1 if visiting else hud.speed  # animals follow the sim's speed, like walkers
 	_acc += delta * ParkSim.TPS
 	while _acc >= 1.0:
 		step_world()

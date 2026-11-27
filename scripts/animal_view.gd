@@ -8,6 +8,7 @@ const SPEED := 0.6  # tiles per second
 const PACE_SPEED := 0.9
 const SCALE := 1.25  # × Animals' drawing size, in the park
 const JITTER := 0.25  # how far from a cell's centre a spot may be, tiles
+static var speed := 1.0  # game speed (main sets it from the HUD): 0 = paused, 2/3 = fast
 
 var id := ""
 var cells: Array = []
@@ -22,6 +23,7 @@ var _rest := 0.0
 var _face := 1.0
 var _phase := 0.0
 var _pace: Array = []  # unhappy: the two spots it walks between
+var _route: Array = []  # cell centres still to walk through before _target
 var _rng := RandomNumberGenerator.new()
 
 static func of(a: String, h: Dictionary, i: int) -> AnimalView:
@@ -57,30 +59,58 @@ static func of(a: String, h: Dictionary, i: int) -> AnimalView:
 func _spot(c: Vector2i) -> Vector2:
 	return Vector2(c) + Vector2(_rng.randf_range(-JITTER, JITTER), _rng.randf_range(-JITTER, JITTER))
 
+## Cells from `from` to `to` (both included), each step to a 4-neighbour inside `cells`. BFS, so a U-shaped
+## habitat is walked round its bend, never across the gap. [from] if `to` can't be reached.
+static func route(cells: Array, from: Vector2i, to: Vector2i) -> Array[Vector2i]:
+	var back := {from: from}
+	var queue: Array[Vector2i] = [from]
+	while not queue.is_empty() and not back.has(to):
+		var c: Vector2i = queue.pop_front()
+		for d: Vector2i in [Vector2i.RIGHT, Vector2i.LEFT, Vector2i.DOWN, Vector2i.UP]:
+			if not back.has(c + d) and c + d in cells:
+				back[c + d] = c
+				queue.append(c + d)
+	var out: Array[Vector2i] = [from]
+	if back.has(to):
+		out = [to]
+		while out[0] != from:
+			out.push_front(back[out[0]])
+	return out
+
+## Walk to `spot` through the habitat's cells: the centres of the cells between, then the spot itself.
+func _go(spot: Vector2) -> void:
+	var r := route(cells, Vector2i(pos.round()), Vector2i(spot.round()))
+	_route = r.slice(1, r.size() - 1).map(func(c: Vector2i) -> Vector2: return Vector2(c))
+	_target = spot if r.size() > 1 or r[0] == Vector2i(spot.round()) else pos
+
 func _in_water() -> bool:
 	return Vector2i(pos.round()) in water
 
 func _process(delta: float) -> void:
-	if pose == "hide":
+	delta *= speed
+	if pose == "hide" or delta == 0.0:  # paused: frozen mid-step
 		return
 	if _rest > 0.0:
 		_rest -= delta
 		pose = "swim" if _in_water() else "rest"
 		queue_redraw()
 		return
-	var speed := SPEED if happy else PACE_SPEED
-	var step := _target - pos
-	if step.length() <= speed * delta:
-		pos = _target
-		if not happy:
+	var v := SPEED if happy else PACE_SPEED
+	var goal: Vector2 = _route[0] if not _route.is_empty() else _target
+	var step := goal - pos
+	if step.length() <= v * delta:
+		pos = goal
+		if not _route.is_empty():
+			_route.pop_front()
+		elif not happy:
 			_target = _pace[1] if _target.is_equal_approx(_pace[0]) else _pace[0]
 		else:
 			if _rng.randf() < 0.5:
 				_rest = _rng.randf_range(1.5, 4.0)
 			var pool := water if not water.is_empty() and _rng.randf() < 0.4 else cells
-			_target = _spot(pool[_rng.randi() % pool.size()])
+			_go(_spot(pool[_rng.randi() % pool.size()]))
 	else:
-		pos += step.normalized() * speed * delta
+		pos += step.normalized() * v * delta
 		var dx := IsoGrid.project(step).x
 		if absf(dx) > 0.01:
 			_face = signf(dx)

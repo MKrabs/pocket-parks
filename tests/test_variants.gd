@@ -69,7 +69,7 @@ func _initialize() -> void:
 	main._unhandled_key_input(key(KEY_2))
 	ok(main.zoo.selected == "hotdog_stand" and bar.placing, "2 switches the variant while placing")
 	var g: BuildingView = main.zoo.ghost
-	ok(g != null and g.id == "hotdog_stand" and g.turn == 1 and g.position == IsoGrid.to_screen(Vector2i(8, 8)),
+	ok(g != null and g.id == "hotdog_stand" and g.turn == 1 and g.position == IsoGrid.to_screen(ParkMap.anchor("hotdog_stand", Vector2i(8, 8), 1)),
 		"the ghost stays where it was, turned the same way")
 	main._unhandled_key_input(key(KEY_1))
 	ok(main.zoo.ghost.id == "snack_stand" and b.get_meta("id") == "snack_stand", "1 goes back to the cart")

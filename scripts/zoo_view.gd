@@ -106,8 +106,9 @@ func update_ghost() -> void:
 		ghost = BuildingView.new(item)
 		ghost.turn = turn
 		ghost.z_index = 1000
-		ghost.position = IsoGrid.to_screen(hovered)
-		var why := map.item_block(item_in, item, hovered, turn)
+		var at := ParkMap.anchor(item, hovered, turn)
+		ghost.position = IsoGrid.to_screen(at)
+		var why := map.item_block(item_in, item, at, turn)
 		ghost.modulate = Color(Palette.CREAM if why == "" else Palette.CORAL, 0.7)
 		ghost.label = why
 		add_child(ghost)
@@ -138,9 +139,10 @@ func update_ghost() -> void:
 	ghost = BuildingView.new(selected)
 	ghost.turn = turn
 	ghost.z_index = 1000  # above every building and walker
-	ghost.position = IsoGrid.to_screen(hovered)
-	ghost.modulate = Color(Palette.CREAM if map.can_place(selected, hovered, turn) else Palette.CORAL, 0.6)
-	ghost.label = "Buy this land first" if map.on_unowned(selected, hovered, turn) else BuildBar.shed_text(map.shed_needs(selected))
+	var at := ParkMap.anchor(selected, hovered, turn)
+	ghost.position = IsoGrid.to_screen(at)
+	ghost.modulate = Color(Palette.CREAM if map.can_place(selected, at, turn) else Palette.CORAL, 0.6)
+	ghost.label = "Buy this land first" if map.on_unowned(selected, at, turn) else BuildBar.shed_text(map.shed_needs(selected))
 	add_child(ghost)
 
 ## A habitat fence is picked: the grid paints rectangles by dragging instead of placing.
@@ -217,8 +219,10 @@ func _item_view(it: Dictionary) -> BuildingView:
 	v.z_index = 2 * (v.origin.x + v.origin.y if flat else ParkMap.depth(it["id"], v.origin, v.turn))
 	return v
 
-## Place the selected building (or decor item) at `cell`. True if it was placed.
-func on_click(cell: Vector2i) -> bool:
+## Place the selected building (or decor item) centred on `cell`, where the ghost shows it. True if it was placed.
+func on_click(hover: Vector2i) -> bool:
+	var id := item if item != "" else selected
+	var cell := ParkMap.anchor(id, hover, turn) if id != "" else hover
 	if item != "":
 		if sim:
 			map.money = sim.money
