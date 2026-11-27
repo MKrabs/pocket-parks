@@ -1,13 +1,13 @@
 ---
 id: ONB3
 title: Systems arrive over time: honest guests first, then bad actors, then Visit
-status: review
+status: done
 deps: ONB2
 area: onboarding
 parent: 0.7
 human: false
 owner: worker-ONB3
-since: 2026-11-27T19:01:49
+since: 2026-11-27T19:09:19
 ---
 ## Goal
 `docs/design/game.md` → "First start", systems over time. Bot friends send only honest guests until day 3 (in `main.gd`'s

@@ -1,13 +1,13 @@
 ---
 id: TREE1
 title: Park tree logic: gate checklist, tiers, nodes, points, two themes
-status: todo
+status: doing
 deps: 
 area: progression
 parent: 0.8
 human: false
-owner: 
-since: 
+owner: worker-TREE1
+since: 2026-11-27T19:09:25
 ---
 ## Goal
 `docs/design/game.md` → "The park tree". Pure logic in `scripts/park_tree.gd` (no nodes), saved with the park:

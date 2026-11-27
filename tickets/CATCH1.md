@@ -1,13 +1,13 @@
 ---
 id: CATCH1
 title: First catch: slow motion, camera on the guard and the actor, a crime prop
-status: todo
+status: doing
 deps: ONB3
 area: gameplay
 parent: 0.7
 human: false
-owner: 
-since: 
+owner: worker-CATCH1
+since: 2026-11-27T19:09:23
 ---
 ## Goal
 `docs/design/game.md` → "The park tree", First catch. The first time a bad actor is caught in your park (guard or accusation),
