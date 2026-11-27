@@ -10,6 +10,8 @@ and the game shows the latest entry in its "What's new" card.
 - **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
   The park stays closed (no guests, no groups from friends) until the gate is repaired and joined to the path.
   Existing parks are not affected.
+- **A new park is a plain park:** it starts in a neutral park set (gate, path, tree, bench, pond, snack cart in three
+  sizes, builder shed) instead of the zoo. T cycles through it along with the other themes.
 
 ## [0.5.0] - 2026-11-27: Progression and polish
 
