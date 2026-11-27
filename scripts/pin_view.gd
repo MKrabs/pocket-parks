@@ -58,7 +58,7 @@ func _process(delta: float) -> void:
 	var m := get_local_mouse_position()
 	var was: String = pins[hovered]["key"] if hovered >= 0 and hovered < pins.size() else ""
 	hovered = -1
-	for i in pins.size():
+	for i in (0 if get_viewport().gui_get_hovered_control() else pins.size()):  # no pin hover under a panel
 		var d := (m - _head(i)) * _zoom()
 		if absf(d.x) < half_width(i) + 2 and absf(d.y) < HEAD * 1.3 and (hovered < 0 or pins[i]["key"] == was):
 			hovered = i

@@ -54,6 +54,8 @@ func _unhandled_input(event: InputEvent) -> void:
 	var mm := event as InputEventMouseMotion
 	if mm and dragging:
 		position -= mm.relative / zoom.x
+	if get_viewport().gui_get_hovered_control():
+		return  # a card or bar under the mouse owns the wheel (a drag that started on the map keeps going)
 	var a := input_action(event, zoom.x)
 	position += a.pan
 	if a.zoom != 1.0:

@@ -336,7 +336,7 @@ func walk_to(cell: Vector2i) -> bool:
 
 ## Select mode: lift the person or building under the mouse and name it in the tooltip.
 func _hover(world: Vector2, screen: Vector2) -> void:
-	var free := zoo.selected == "" and zoo.item == ""
+	var free := zoo.selected == "" and zoo.item == "" and not get_viewport().gui_get_hovered_control()  # nothing through panels
 	var g := person_at(world) if free else -1
 	var s := staff_at(world) if free and g < 0 else -1
 	var cell := IsoGrid.to_cell(world)
