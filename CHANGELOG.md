@@ -6,6 +6,10 @@ and the game shows the latest entry in its "What's new" card.
 
 ## [Unreleased]
 
+### Fixed
+- **Lag:** the game no longer freezes for a second or so every two seconds on computers with several network
+  connections (finding nearby parks waited on them), and busy parks with litter around stutter less.
+
 ## [0.5.0] - 2026-11-27: Progression and polish
 
 ### Changed
