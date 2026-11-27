@@ -28,3 +28,8 @@ Open: a third theme (once the second is at tier 2?); where to set "enough".
 But nobody should have to level everything to max (boring), and missions must not be doable by only upgrading the buildings you
 already have. Claude's proposal: the gate is a short mixed checklist (breadth + some upgrades of different types + running well
 + charm), and tree points are scarce, so a park gets about half of its theme's nodes.
+
+> **owner 2026-11-27:** drop the charm condition. Other mechanics as conditions are welcome, e.g. a successful steal.
+Claude: conditions must be doable solo, so a steal counts against bot parks too (a friend's park is a bonus, never required).
+Proposed gate: 3 different buildings at level 2; 6 building types; a day with mood >= 70; a thief you sent gets away with
+loot; you catch a bad actor in your own park.
