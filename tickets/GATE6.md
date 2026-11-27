@@ -1,13 +1,13 @@
 ---
 id: GATE6
 title: Owner: judge 0.3–0.6 (charm, shapes, habitats, progression, themes)
-status: todo
+status: done
 deps: HAB3, PRG2, TH1, TH2, TH3
 area: decision
 parent: 0.6
 human: true
 owner: 
-since: 
+since: 2026-11-27T18:06:15
 ---
 HUMAN. Play the latest release. Is painting habitats nice or a hassle? Is the charm twist fun and readable? Do the new shapes work? Write the next tickets from here.
 
@@ -49,3 +49,5 @@ and the game lags for no reason?
 > **Claude 2026-11-27:** notes turned into FIX1 (animals inside, pause, ghost centred), FIX2 (panels own the mouse), PERF (lag),
 ANI2 (only buyable animals, stocked habitat card), CHV2 (charm view explains), TILE1 (autotiled fences, no clipping).
 Open: build during construction?; "only 2 puffins, happy and out"?; mixed species per habitat?
+
+> **done 2026-11-27T18:06:15:** notes turned into FIX1, FIX2, PERF, ANI2, CHV2, TILE1; build during construction is a bug (ANI2); puffins fine; one species

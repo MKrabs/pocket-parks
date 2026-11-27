@@ -13,3 +13,5 @@ HUMAN, design first. Start as a basic small park and grow in one direction, mast
 basic → medium zoo → holiday park with a hotel and a monorail or suspension railway; basic → amusement park → bands and live
 events; small convention → big convention with detailed technical upgrades only a veteran builder knows; a food place that grows into something else.
 This would change themes from a choice into a path, so it decides how the first minutes start (ONB).
+
+> **owner 2026-11-27:** mixed species per habitat: not now, one species. Could be something the zoo direction unlocks.
