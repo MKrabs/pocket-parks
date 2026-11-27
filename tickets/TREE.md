@@ -15,3 +15,16 @@ events; small convention → big convention with detailed technical upgrades onl
 This would change themes from a choice into a path, so it decides how the first minutes start (ONB).
 
 > **owner 2026-11-27:** mixed species per habitat: not now, one species. Could be something the zoo direction unlocks.
+
+> **owner 2026-11-27, decided:** a real skill tree with its own UI (explicit, not implicit reputation). Each theme has 3 tiers.
+A second theme can be started once the first is at tier 2 (plus other conditions). The tree opens only after the basic park
+has levelled up "enough".
+Claude's proposal, not decided yet: tree points from park levels pay for nodes; each tier also needs a visible condition from
+playing that theme (e.g. "200 happy guests at habitats"). Dropping a theme keeps its buildings working, but they can't be
+built new or upgraded. The tree opens at park level 3; until TREE ships, onboarding goal 6 stays the direction picker.
+Open: a third theme (once the second is at tier 2?); where to set "enough".
+
+> **owner 2026-11-27:** at most 2 themes per park. "Enough" is not a park level you wait for: it's high enough building levels.
+But nobody should have to level everything to max (boring), and missions must not be doable by only upgrading the buildings you
+already have. Claude's proposal: the gate is a short mixed checklist (breadth + some upgrades of different types + running well
++ charm), and tree points are scarce, so a park gets about half of its theme's nodes.
