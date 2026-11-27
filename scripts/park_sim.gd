@@ -36,6 +36,7 @@ const GUEST_SHARE := 0.2       # sent guests pay their sender this share of what
 const STRIKE_TICKS := 3 * TPS
 const STAY := [0.8, 0.55, 0.3, 0.1]  # stay chance after 1, 2, 3, 4 crimes; then 0
 const WRECK_TICKS := 45 * TPS
+const UNTIL_REPAIRED := 1 << 30  # a `closed` reopen tick that never comes: only repair() opens it (the run-down gate)
 const REPAIR_SHARE := 0.25
 const THEFT_SHARE := 0.15
 const THEFT_CAP := 60
@@ -86,6 +87,7 @@ var guests: Array[Dictionary] = []  # walker + mood (0-100), state: walk|queue|v
 var staff: Array[Dictionary] = []   # walker + kind, level (1-3); janitors: work (ticks left on a spot)
 var litter: Dictionary = {}         # path cell -> true
 var closed: Dictionary = {}         # wrecked building origin -> tick it reopens
+var open := true                    # false: the park is closed, no guests come and sends are refused (a new run-down park)
 var today: Dictionary = {}          # attraction/shop origin -> {guests, income} finished visits today (info card)
 var income := 0
 var served := 0   # guests who finished at least one visit
@@ -175,7 +177,9 @@ func new_day() -> void:
 		_settle(g)
 	guests.clear()
 	litter.clear()
-	closed.clear()  # reopen ticks count from the old day's clock
+	for o: Vector2i in closed.keys():  # reopen ticks count from the old day's clock; wait-for-repair wrecks stay
+		if closed[o] < UNTIL_REPAIRED:
+			closed.erase(o)
 	for n: String in blacklist.keys():
 		blacklist[n] -= 1
 		if blacklist[n] <= 0:
@@ -344,10 +348,12 @@ func step() -> void:
 		if closed[o] <= tick:
 			closed.erase(o)
 	_step_builders()
-	if not _gate.is_empty() and tick % SEND_GAP == 0 and _entrance.x >= 0:
+	if not open and not closed.has(_entrance) and not _targets.is_empty():
+		open = true  # ponytail: a repaired, connected gate opens the park until ONB2's Open button calls open_park()
+	if open and not _gate.is_empty() and tick % SEND_GAP == 0 and _entrance.x >= 0:
 		var p: Array = _gate.pop_front()
 		_spawn(p[0], p[1])
-	if guests.size() < MAX_GUESTS and _rng.randf() < _appeal * SPAWN_PER_APPEAL:
+	if open and guests.size() < MAX_GUESTS and _rng.randf() < _appeal * SPAWN_PER_APPEAL:
 		_spawn()
 	var stay: Array[Dictionary] = []
 	for g in guests:
@@ -366,6 +372,10 @@ func step() -> void:
 		for s in staff:
 			_wages += stat(s, "wage")
 		money -= _wages
+
+## Let guests in (docs/design/game.md → First start: goal 4, Open the gate).
+func open_park() -> void:
+	open = true
 
 func day_time() -> float:
 	return float(tick) / TPS
@@ -411,6 +421,8 @@ func _walker(kind: String) -> Dictionary:
 ## A person sent by `sender` joins the gate queue and enters like a guest. kind: one of KINDS.
 func send(kind: String, sender: String) -> void:
 	assert(kind in KINDS, "unknown kind " + kind)
+	if not open:
+		return  # a closed park lets nobody in
 	_gate.append([kind, sender])
 
 ## Most people of `sender` inside at once (docs/design/game.md → Send limit), halved while blacklisted here.
@@ -427,7 +439,7 @@ func send_cost(sender: String, kind: String) -> int:
 func send_paid(kind: String, sender: String, level: int) -> bool:
 	sender_levels[sender] = level
 	var t := sent_by(sender)
-	if t["guests"] + t["hidden"] + t["wanted"] >= send_limit(sender):
+	if not open or t["guests"] + t["hidden"] + t["wanted"] >= send_limit(sender):
 		return false
 	var cost := send_cost(sender, kind)
 	ledger[sender] = ledger.get(sender, 0) - cost
@@ -759,10 +771,7 @@ func repair(origin: Vector2i) -> bool:
 	return true
 
 func repair_cost(origin: Vector2i) -> int:
-	for t in _targets:
-		if t["origin"] == origin:
-			return int(Buildings.get_def(t["id"])["cost"] * REPAIR_SHARE)
-	return 0
+	return int(Buildings.get_def(_map.buildings[origin])["cost"] * REPAIR_SHARE) if _map.buildings.has(origin) else 0
 
 ## Pin states for a building: wrecked, littered (litter within 1 tile of the footprint), robbed (last 20 s).
 func building_status(origin: Vector2i) -> Array[String]:

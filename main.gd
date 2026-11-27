@@ -8,6 +8,7 @@ const SEED := [
 	["tree", Vector2i(11, 15)], ["tree", Vector2i(10, 5)], ["builder_shed", Vector2i(6, 12)],
 ]
 const SEED_HABITAT := Rect2i(6, 8, 3, 3)  # a small wood-fence habitat on the path
+const SEED_GAPS := [6, 7, 8]  # path x missing on y=11 in the run-down start
 # Bot "friends" stand in for real ones: every SEND_EVERY ticks one sends a mixed group into your park.
 const BOTS := ["Mia", "Theo"]
 const SEND_EVERY := 30 * ParkSim.TPS
@@ -40,6 +41,7 @@ var chat := ChatLog.new()
 var identity := IdentityCard.new()
 var live := false  # the park on screen is a real one over the network (net.visit_sim), not a bot park
 var _joining := {}  # a typed-address offer waiting for its park to answer (we stay home meanwhile)
+var run_down := false  # a test or shot asking for the real game's new park (docs/design/game.md → First start)
 var bots := true  # bot friends send groups into your park (tests switch them off)
 var _acc := 0.0  # sim ticks owed
 var _reported := 0  # sim.events already toasted
@@ -118,7 +120,7 @@ func _ready() -> void:
 		save_path = OS.get_environment("PARK_SAVE") if OS.has_environment("PARK_SAVE") else SaveGame.PATH  # a second window on one machine
 	var saved := SaveGame.read(save_path) if save_path != "" else {}
 	if saved.is_empty():
-		_seed()
+		_seed(not run_down and save_path == "")  # tests and shots keep the finished park
 	else:
 		Buildings.use(saved["theme"])
 		sim = SaveGame.restore(saved, zoo.map)
@@ -233,18 +235,25 @@ func _ready() -> void:
 		for k: String in ["guest", "guest", "thief", "spy", "litterbug", "guest", "hooligan", "guest", "guest", "guest"]:
 			send(k)
 
-## The start park: seeded buildings, free.
-func _seed() -> void:
+## The start park, free. `full`: the finished zoo. Otherwise the run-down start: wrecked gate, path gaps,
+## no shops, no habitat, and closed until it opens.
+func _seed(full: bool) -> void:
 	zoo.map.money = 1 << 30  # seed without running out
 	for s in SEED:
-		zoo.map.place(s[0], s[1])
-	var hab := zoo.map.paint("habitat", SEED_HABITAT)
-	for i in 2:
-		zoo.map.buy_animal(hab, "red_panda")
+		if full or Buildings.get_def(s[0])["role"] != "shop":
+			zoo.map.place(s[0], s[1])
+	if full:
+		var hab := zoo.map.paint("habitat", SEED_HABITAT)
+		for i in 2:
+			zoo.map.buy_animal(hab, "red_panda")
 	for x in range(5, 16):
-		zoo.map.place("path", Vector2i(x, 11))
+		if full or not x in SEED_GAPS:
+			zoo.map.place("path", Vector2i(x, 11))
 	zoo.map.money = ParkMap.START_MONEY  # the seeded zoo is free
 	sim = ParkSim.new(zoo.map, 1)
+	if not full:
+		sim.closed[SEED[0][1]] = ParkSim.UNTIL_REPAIRED
+		sim.open = false
 
 ## Your park to disk (no-op in tests and shots).
 func save() -> void:
@@ -537,7 +546,7 @@ func go_home() -> void:
 func advance(ticks: int) -> void:
 	for i in ticks:
 		sim.step()
-		if bots and sim.tick % SEND_EVERY == 0 and sim.tick < ParkSim.DAY_TICKS:
+		if bots and sim.open and sim.tick % SEND_EVERY == 0 and sim.tick < ParkSim.DAY_TICKS:
 			var kinds: Array = []
 			for k in _rng.randi_range(2, 4):
 				kinds.append("guest")

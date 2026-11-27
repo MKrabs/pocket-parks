@@ -6,6 +6,11 @@ and the game shows the latest entry in its "What's new" card.
 
 ## [Unreleased]
 
+### Changed
+- **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
+  The park stays closed (no guests, no groups from friends) until the gate is repaired and joined to the path.
+  Existing parks are not affected.
+
 ## [0.5.0] - 2026-11-27: Progression and polish
 
 ### Changed
