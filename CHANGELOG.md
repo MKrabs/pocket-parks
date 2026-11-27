@@ -15,6 +15,9 @@ and the game shows the latest entry in its "What's new" card.
   (repair the gate, fill the path, build a snack stand, open the gate, plant a tree, choose your direction). The
   caretaker by the gate says what to do. After the gate is fixed you name your park, and the last goal lets you turn
   it into a zoo, amusement park, conference, food festival or cinema park. Skip ends the goals at any time.
+- **Habitat card:** the picker shows only the animals you can buy for that fence (new ones are announced when you
+  level up). Once a habitat has animals, its card shows that species, how many live there (out of 4), their needs
+  and "Buy one more". Animals and decor go in only once the fence is built.
 ### Fixed
 - **Lag:** the game no longer freezes for a second or so every two seconds on computers with several network
   connections (finding nearby parks waited on them), and busy parks with litter around stutter less.

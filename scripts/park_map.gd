@@ -342,6 +342,10 @@ func animal_block(o: Vector2i, a: String) -> String:
 		return "Need $%d more" % (Animals.ALL[a]["price"] - money)
 	return ""
 
+## The animals the habitat card offers for `fence`: its picker, unlocked ones only (locked ones come on the level-up card).
+func offer(fence: String) -> Array:
+	return Animals.picker(fence).filter(func(a: String) -> bool: return ParkLevel.opens("animals", a) <= park_level())
+
 ## Buy one animal `a` into habitat `o`. False if animal_block says no.
 func buy_animal(o: Vector2i, a: String) -> bool:
 	if animal_block(o, a) != "":

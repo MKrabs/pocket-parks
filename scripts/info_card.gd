@@ -28,10 +28,12 @@ var accuse := _action("accuse")
 var buy := _action("buy")
 var specs := HFlowContainer.new()  # a builder's specialty toggles; only the choosable or chosen ones show
 var warning := Hud._label(13)
-# Habitat: animal picker (portraits, the fence's category only; a plain fence: Animals.STARTER), needs checklist, comfort bar, buy.
+# Habitat: an empty one shows a picker of the unlocked animals for its fence (ParkMap.offer); a stocked one its species.
+# Then the needs checklist, comfort bar, buy (refused while the fence is a site).
 var hab := VBoxContainer.new()
-var picks := HBoxContainer.new()
-var pick := ""  # the animal the checklist is for
+var picks := HBoxContainer.new()  # an empty habitat only: the fence's unlocked animals
+var portrait := Control.new()  # a stocked habitat: its species
+var pick := ""  # the animal the checklist is for (a stocked habitat: its species)
 var needs_text := Hud._label(14)
 var comfort_bar := Control.new()
 var buy_animal := _action("buy_animal")
@@ -100,6 +102,8 @@ func _ready() -> void:
 			(b.get_theme_stylebox(k) as StyleBoxFlat).content_margin_top = 42  # the portrait sits above the name
 		b.draw.connect(func() -> void: Animals.draw(b, a, Vector2(b.size.x * 0.5, 39), 1.0, "walk", 0.0, 1.4))
 		picks.add_child(b)
+	portrait.custom_minimum_size = Vector2(0, 64)
+	portrait.draw.connect(func() -> void: Animals.draw(portrait, pick, Vector2(portrait.size.x * 0.5, 54), 1.0, "walk", 0.0, 2.0))
 	comfort_bar.custom_minimum_size = Vector2(0, 12)
 	comfort_bar.draw.connect(_draw_comfort)
 	needs_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -122,7 +126,7 @@ func _ready() -> void:
 		b.resized.connect(func() -> void:
 			v.position = Vector2(b.size.x * 0.5, 22) -IsoGrid.project(Vector2(fp - Vector2i.ONE) * 0.5) * v.scale)
 		decor.add_child(b)
-	for c in [picks, needs_text, comfort_bar, buy_animal, decor, remove_item]:
+	for c in [picks, portrait, needs_text, comfort_bar, buy_animal, decor, remove_item]:
 		hab.add_child(c)
 	for c in [title, body, hab, specs, upgrade, repair, demolish, ban_row, accuse, buy, warning]:
 		col.add_child(c)
@@ -376,20 +380,24 @@ func _building() -> void:
 ## Fill the habitat section for the habitat on the card; returns its body line.
 func _habitat() -> String:
 	var h: Dictionary = map.habitats[origin]
-	var offer := Animals.picker(h["fence"])
+	var offer := map.offer(h["fence"])
 	var has: String = h["animal"] if h.get("count", 0) > 0 else ""
-	if not pick in offer:
-		pick = has if has != "" else (offer[0] if not offer.is_empty() else "")
+	if has != "":
+		pick = has  # stocked: its species, no picker (one species per habitat)
+	elif not pick in offer:
+		pick = offer[0] if not offer.is_empty() else ""
+	picks.visible = has == ""
+	portrait.visible = has != ""
+	portrait.queue_redraw()
 	for b: Button in picks.get_children():
 		b.visible = b.get_meta("animal") in offer
 		b.set_pressed_no_signal(b.get_meta("animal") == pick)
-		var opens := ParkLevel.opens("animals", b.get_meta("animal"))  # locked: greyed, still pickable to read its needs
-		b.modulate.a = 0.45 if opens > map.park_level() else 1.0
-		b.tooltip_text = "Unlocks at park level %d" % opens if opens > map.park_level() else ""
+	var site := not sim.job_at(origin).is_empty()
 	for b: Button in decor.get_children():
 		var d: Dictionary = Animals.ITEMS[b.get_meta("item")]
 		b.text = "$%d" % d["cost"]
-		b.disabled = map.money < d["cost"]
+		b.disabled = site or map.money < d["cost"]
+		b.tooltip_text = ParkSim.FENCE_WAIT if site else d["name"]
 	var its: Array = h.get("items", [])
 	remove_item.visible = item >= 0 and item < its.size()
 	decor.visible = not remove_item.visible  # a clicked item: its Remove button takes the row's place
@@ -399,11 +407,13 @@ func _habitat() -> String:
 	var n: int = h["cells"].size()
 	var appeal := roundi(n * Animals.appeal_factor(h))
 	var line := "%d cells · appeal %d" % [n, appeal]
-	if has == "":
-		line += "\nNo animals yet: pick one below"
+	if site:
+		line += "\nAnimals and decor go in once the fence is built"
+	elif has == "":
+		line += "\nNo animals yet: pick one below" if not offer.is_empty() else "\nNo animals for this fence yet"
 	else:
 		var c := Animals.comfort(has, h)
-		line += "\n%d %s%s · %s" % [h["count"], Animals.ALL[has]["name"], "" if h["count"] == 1 else "s",
+		line += "\n%d / %d %s%s · %s" % [h["count"], Animals.MAX, Animals.ALL[has]["name"], "" if h["count"] == 1 else "s",
 			"happy and out" if c >= Animals.HAPPY else "unhappy, hiding and pacing"]
 	needs_text.visible = pick != ""
 	comfort_bar.visible = pick != ""
@@ -414,9 +424,10 @@ func _habitat() -> String:
 		return ("✓  " if e["ok"] else "✗  ") + e["text"])) + "\nComfort %d / 100%s" % [Animals.comfort(pick, h),
 		"" if pick == has else " (if it lived here)"]
 	comfort_bar.queue_redraw()
-	var why := map.animal_block(origin, pick)
+	var why := sim.animal_block(origin, pick)
 	buy_animal.disabled = why != ""
-	buy_animal.text = "Buy a %s · $%d" % [Animals.ALL[pick]["name"], Animals.ALL[pick]["price"]] if why == "" else why
+	var what := "Buy one more" if has != "" else "Buy a %s" % Animals.ALL[pick]["name"]
+	buy_animal.text = "%s · $%d" % [what, Animals.ALL[pick]["price"]] if why == "" else why
 	return line
 
 func _draw_comfort() -> void:

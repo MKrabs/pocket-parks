@@ -107,7 +107,7 @@ func update_ghost() -> void:
 		ghost.z_index = 1000
 		var at := ParkMap.anchor(item, hovered, turn)
 		ghost.position = IsoGrid.to_screen(at)
-		var why := map.item_block(item_in, item, at, turn)
+		var why := sim.item_block(item_in, item, at, turn) if sim else map.item_block(item_in, item, at, turn)
 		ghost.modulate = Color(Palette.CREAM if why == "" else Palette.CORAL, 0.7)
 		ghost.label = why
 		add_child(ghost)
@@ -229,9 +229,7 @@ func on_click(hover: Vector2i) -> bool:
 	var id := item if item != "" else selected
 	var cell := ParkMap.anchor(id, hover, turn) if id != "" else hover
 	if item != "":
-		if sim:
-			map.money = sim.money
-		if not map.place_item(item_in, item, cell, turn):
+		if not (sim.place_item(item_in, item, cell, turn) if sim else map.place_item(item_in, item, cell, turn)):
 			return false
 		rebuild()  # hands money and comfort (→ appeal) to the sim
 		if fx:
