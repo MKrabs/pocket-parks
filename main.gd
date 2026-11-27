@@ -32,6 +32,7 @@ var _visit_walkers: WalkerView
 var debug_visit := false  # tests/show_visit.gd: start inside a visit with a few people sent
 var pins := PinView.new()
 var fx := Feedback.new()
+var first := FirstCatch.new()  # the first catch in your park, in slow motion
 var charm := CharmView.new()
 var toasts := CrimeToasts.new()
 var cam := IsoCamera.new()
@@ -161,6 +162,9 @@ func _ready() -> void:
 	fx.walkers = walkers
 	fx.hud = hud
 	zoo.fx = fx
+	first.sim = sim
+	first.cam = cam
+	add_child(first)  # before fx: it marks the first arrest held before Feedback puffs it
 	add_child(fx)
 	charm.zoo = zoo
 	add_child(charm)
@@ -306,8 +310,8 @@ func new_park() -> void:
 	get_tree().reload_current_scene()  # _seed's run-down start switches to the park pack
 
 func _process(delta: float) -> void:
-	AnimalView.speed = 1 if visiting else hud.speed  # animals follow the sim's speed, like walkers
-	_acc += delta * ParkSim.TPS
+	AnimalView.speed = 1 if visiting else hud.speed * first.scale()  # animals follow the sim's speed, like walkers
+	_acc += delta * ParkSim.TPS * first.scale()  # slow motion only happens at home
 	while _acc >= 1.0:
 		step_world()
 		_acc -= 1.0
@@ -536,7 +540,7 @@ func _enter_visit(title: String) -> void:
 	grid.map = null  # bot parks own all their land
 	if charm.visible:
 		charm.toggle()  # charm view is for your own park
-	for n in [zoo, walkers, pins, fx, bar, hud]:
+	for n in [zoo, walkers, pins, fx, first, bar, hud]:
 		n.hide()
 	sim.leave_avatar(net.player)  # we're away: our character is in the other park
 	add_child(_visit_zoo)
@@ -604,7 +608,7 @@ func go_home() -> void:
 	_visit_zoo.queue_free()
 	_visit_walkers.queue_free()
 	visit_panel.close()
-	for n in [zoo, walkers, pins, fx, bar, hud]:
+	for n in [zoo, walkers, pins, fx, first, bar, hud]:
 		n.show()
 
 ## Run `ticks` sim steps: bots send their groups on schedule, new crimes become toasts.

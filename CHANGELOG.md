@@ -11,6 +11,9 @@ and the game shows the latest entry in its "What's new" card.
   The park stays closed (no guests, no groups from friends) until you open the gate.
   Existing parks are not affected.
 ### Added
+- **Your first catch plays in slow motion:** the game slows down, the camera moves in on the guard and the troublemaker
+  holding up what they did it with (spray can, money bag, notepad or wrapper), then everything goes back to normal. It
+  happens once per park; a click skips it.
 - **A caretaker and six goals for a new park:** a small card under the park name shows the next step and its reward
   (repair the gate, fill the path, build a snack stand, open the gate, plant a tree, choose your direction). The
   caretaker by the gate says what to do. After the gate is fixed you name your park, and the last goal lets you turn
