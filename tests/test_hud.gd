@@ -64,5 +64,5 @@ func _initialize() -> void:
 	ok(Hud.face_for(90) == 1 and Hud.face_for(50) == 0 and Hud.face_for(10) == -1, "mood faces")
 	hud.set_level(2, 0.5)
 	ok(hud.level == 2 and hud.progress == 0.5, "level setter")
-	ok(hud.park_name.text == "Pocket Zoo", "park name")
+	ok(hud.park_name.text == "Pocket Park", "park name")
 	done()

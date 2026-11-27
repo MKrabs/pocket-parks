@@ -33,7 +33,7 @@ const LIVE_EVERY := 0.1
 const SAY_MAX := 80  # chat line length
 const CONNECT_TIMEOUT_MS := 4000  # join(): an address that never answers is dropped (lost) after about this long
 
-var park_name := "Pocket Zoo"
+var park_name := "Pocket Park"
 var player := ""   # stable id: the key other parks' ledgers use; never shown once a nick is chosen
 var nick := ""     # the name you chose (IdentityCard); "" until then
 var colour := "SKY"  # an IdentityCard.COLOURS key
