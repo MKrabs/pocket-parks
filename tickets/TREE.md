@@ -1,13 +1,13 @@
 ---
 id: TREE
 title: Idea: park directions, an implicit skill tree (basic park grows into 1-3 specialties)
-status: todo
+status: done
 deps: 
 area: progression
 parent: 
 human: true
 owner: 
-since: 
+since: 2026-11-27T19:09:12
 ---
 HUMAN, design first. Start as a basic small park and grow in one direction, mastering only 1-3 specialties per park. Owner's examples:
 basic → medium zoo → holiday park with a hotel and a monorail or suspension railway; basic → amusement park → bands and live
@@ -33,3 +33,7 @@ already have. Claude's proposal: the gate is a short mixed checklist (breadth + 
 Claude: conditions must be doable solo, so a steal counts against bot parks too (a friend's park is a bonus, never required).
 Proposed gate: 3 different buildings at level 2; 6 building types; a day with mood >= 70; a thief you sent gets away with
 loot; you catch a bad actor in your own park.
+
+> **done 2026-11-27:** designed with the owner, written to docs/design/game.md → The park tree. Tickets TREE1-3, TIER3, CATCH1.
+
+> **done 2026-11-27T19:09:12:** designed: docs/design/game.md → The park tree

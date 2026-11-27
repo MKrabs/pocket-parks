@@ -94,6 +94,34 @@ catching, collecting fines) is playable solo.
 Guests served and happiness fill an XP ring. Each park level unlocks things: more builder sheds, a higher
 maximum building level, the second specialty, later map plots and themes. One progression thread.
 
+## The park tree (Decided by owner 2026-11-27; numbers and node lists are Defaults)
+A park starts neutral and grows into **at most two themes**. The tree is explicit: a screen you open, plan with and track.
+- **It opens when the basic park is good enough,** not after waiting for a level. A small card shows the checklist:
+  1. 3 different buildings at level 2;
+  2. 6 different building types in the park;
+  3. a day with an average guest mood of 70 or more;
+  4. a thief you sent gets away with loot (a bot park counts; a friend's park is never required);
+  5. you catch a bad actor in your own park (a guard, or your accusation).
+  No condition can be met by only upgrading what you have, or by waiting. Every condition is doable solo.
+- **Each theme has 3 tiers.** A tier opens with a small mixed checklist from that theme (e.g. zoo tier 2: 3 species, a
+  habitat at comfort 80, a level-2 aviary): never "all at max", never upgrades alone.
+  - Tier 1: the theme's basic buildings. Tier 2: depth (variants, upgrades, more animals and fences). Tier 3: a signature
+    system (e.g. hotel and monorail for a holiday park, live events). Tier 3 is designed later, per theme.
+- **Nodes cost tree points;** a park earns one per park level. There are about enough for half of a theme's nodes, so
+  parks differ.
+- **A second theme** can start once the first is at tier 2. Its pack is **added** to the build bar; the neutral park pack
+  stays. No third theme.
+- **Dropping a theme:** its buildings stay and keep working, but can't be built new or upgraded, and its tree progress
+  resets.
+- Park level still sets the pace (sheds, plots, maximum building level); the level unlocks for fences, animals and
+  variants move into the zoo's tree.
+- Onboarding goal 6 (choose your direction) is the stand-in until the tree ships; then goal 6 becomes "Open the park tree"
+  pointing at the checklist.
+
+**First catch (Decided by owner 2026-11-27).** The first time a bad actor is caught in your park, the game slows down
+gradually to 0.1× and the camera eases to the guard and the actor. The actor shows a small prop for its crime: a spray
+can (hooligan), a money bag (thief), a notepad (spy), a crumpled wrapper (litterbug). Then the game speeds up again.
+
 ## Screen layout (Default)
 Top-left: park name, level with its XP ring, a thin day bar. Top-right: money, guests, mood face; crime toasts
 below. Bottom centre: build bar with category tabs (Paths, Attractions, Shops, Decor, Staff). Bottom-right: a big
@@ -238,7 +266,9 @@ an amusement park, a convention, a food festival or a cinema park only when the 
 **Next**
 1. **0.7, first start:** the onboarding above, before friends play.
 
-**Ideas, not designed yet** (tickets): park directions as a skill tree (TREE), biomes (BIOME), an earned premium
+2. **0.8, the park tree:** see "The park tree".
+
+**Ideas, not designed yet** (tickets): biomes (BIOME), an earned premium
 currency (PREM), starting as a visitor in a grand park (VISIT0).
 
 **Parked**
