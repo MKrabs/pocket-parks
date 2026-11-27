@@ -997,6 +997,36 @@ func demolish(origin: Vector2i) -> bool:
 	load_map(_map)
 	return true
 
+const FENCE_WAIT := "Wait until the fence is built"
+
+## Why animal `a` can't go into habitat `o` ("" = it can): nothing goes in while it's a site, then ParkMap's rules.
+func animal_block(o: Vector2i, a: String) -> String:
+	if not job_at(o).is_empty():
+		return FENCE_WAIT
+	_map.money = money
+	return _map.animal_block(o, a)
+
+func buy_animal(o: Vector2i, a: String) -> bool:
+	if animal_block(o, a) != "":
+		return false
+	_map.buy_animal(o, a)
+	money = _map.money
+	return true
+
+## Why decor `id` can't go at `cell` in habitat `o` ("" = it can): nothing goes in while it's a site, then ParkMap's rules.
+func item_block(o: Vector2i, id: String, cell: Vector2i, rot := 0) -> String:
+	if not job_at(o).is_empty():
+		return FENCE_WAIT
+	_map.money = money
+	return _map.item_block(o, id, cell, rot)
+
+func place_item(o: Vector2i, id: String, cell: Vector2i, rot := 0) -> bool:
+	if item_block(o, id, cell, rot) != "":
+		return false
+	_map.place_item(o, id, cell, rot)
+	money = _map.money
+	return true
+
 ## The site at `origin`, or {}.
 func job_at(origin: Vector2i) -> Dictionary:
 	for j in jobs:

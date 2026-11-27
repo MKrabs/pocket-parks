@@ -10,6 +10,9 @@ and the game shows the latest entry in its "What's new" card.
 - **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
   The park stays closed (no guests, no groups from friends) until the gate is repaired and joined to the path.
   Existing parks are not affected.
+- **Habitat card:** the picker shows only the animals you can buy for that fence (new ones are announced when you
+  level up). Once a habitat has animals, its card shows that species, how many live there (out of 4), their needs
+  and "Buy one more". Animals and decor go in only once the fence is built.
 ### Fixed
 - **Lag:** the game no longer freezes for a second or so every two seconds on computers with several network
   connections (finding nearby parks waited on them), and busy parks with litter around stutter less.

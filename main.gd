@@ -715,8 +715,7 @@ func _on_card_action(what: String) -> void:
 				grid.queue_redraw()
 				card.close()
 		"buy_animal":
-			zoo.map.money = sim.money
-			if zoo.map.buy_animal(o, card.pick):
+			if sim.buy_animal(o, card.pick):
 				zoo.rebuild()  # hands money and layout (comfort → appeal) back to the sim
 		"upgrade":
 			if card.staff >= 0:
