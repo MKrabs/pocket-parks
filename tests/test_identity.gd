@@ -31,7 +31,7 @@ func _init() -> void:
 	ok([back.player, back.nick, back.park_name, back.colour] == ["marc42", "Marc", "Otter Bay", "CORAL"], "identity round trip")
 	var old := Net.new()
 	old.load_state({"player": "x11", "seq": 0, "got": {}})
-	ok(old.nick == "" and old.park_name == "Pocket Zoo" and old.colour == "SKY" and old.shown() == "x11", "old save: defaults")
+	ok(old.nick == "" and old.park_name == "Pocket Park" and old.colour == "SKY" and old.shown() == "x11", "old save: defaults")
 	back.free()
 	old.free()
 

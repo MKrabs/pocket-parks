@@ -21,6 +21,8 @@ and the game shows the latest entry in its "What's new" card.
 - **Systems arrive over time in a new park:** friends send only honest guests until day 3, the caretaker warns you
   when the first troublemaker strikes, and the Visit button appears once the goals are done or skipped.
 ### Fixed
+- The caretaker's and players' speech bubbles are readable at any zoom, and a new park is called "Pocket Park" until
+  you name it.
 - **Lag:** the game no longer freezes for a second or so every two seconds on computers with several network
   connections (finding nearby parks waited on them), and busy parks with litter around stutter less.
 ### Fixed

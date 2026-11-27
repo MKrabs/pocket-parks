@@ -73,7 +73,7 @@ func _ready() -> void:
 	_target = sim.money
 	_shown = sim.money
 	if park_name.text == "":
-		park_name.text = "Pocket Zoo"
+		park_name.text = "Pocket Park"
 
 	# top-left: badge, name, day bar
 	var left := _panel()

@@ -30,7 +30,7 @@ func say(name: String, text: String) -> void:
 		_bubbles[name].queue_free()
 	var b := Bubble.new()
 	b.text = text
-	b.z_index = 2 * (IsoGrid.SIZE.x + IsoGrid.SIZE.y) + 2  # above every row
+	b.z_index = 1501  # above every row and the pins (PinView 1500)
 	b.hide()  # until _process puts it over its character
 	add_child(b)
 	_bubbles[name] = b
@@ -165,17 +165,26 @@ func _bean(ci: Node2D, p: Vector2, phase: int, half: Vector2, col: Color, cap: C
 		ci.draw_colored_polygon(Squircle.points(foot - Vector2(0, half.y + bob), Vector2(3.0, 3.0), 4.0, 12), mark)
 
 ## A rounded speech bubble; its origin is the tip of the little tail (it grows from there when it pops).
+## Drawn at a fixed screen size (like the pins): counter-scaled by the camera zoom, so it reads at any zoom.
 class Bubble extends Node2D:
+	const FONT := 15  # screen px
 	var text := ""
+	var _zoom := 0.0
+	func _process(_d: float) -> void:
+		var z := get_viewport().get_canvas_transform().get_scale().x
+		if z != _zoom:
+			_zoom = z
+			queue_redraw()
 	func _draw() -> void:
+		draw_set_transform(Vector2.ZERO, 0.0, Vector2.ONE / maxf(_zoom, 0.01))
 		var f := Palette.FONT
-		var size := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, BUBBLE_WIDTH, TAG_FONT)
-		var half := size * 0.5 + Vector2(7, 5)
-		var centre := Vector2(0, -half.y - 4.0)
+		var size := f.get_multiline_string_size(text, HORIZONTAL_ALIGNMENT_CENTER, BUBBLE_WIDTH * FONT / TAG_FONT, FONT)
+		var half := size * 0.5 + Vector2(11, 7)
+		var centre := Vector2(18.0 - half.x, -half.y - 4.0)  # leans left: the caretaker stands left of the gate pin
 		draw_colored_polygon(Squircle.points(Vector2(0, -2.5), Vector2(2.6, 2.6), 4.0, 12), Palette.CLOUD)
 		var body := Squircle.points(centre, half, 4.0, 32)
 		draw_colored_polygon(body, Palette.CLOUD)
 		body.append(body[0])
 		draw_polyline(body, Color(Palette.INK, 0.15), 1.0, true)
-		draw_multiline_string(f, centre - Vector2(size.x * 0.5, size.y * 0.5 - f.get_ascent(TAG_FONT)), text,
-			HORIZONTAL_ALIGNMENT_CENTER, size.x, TAG_FONT, -1, Palette.INK)
+		draw_multiline_string(f, centre - Vector2(size.x * 0.5, size.y * 0.5 - f.get_ascent(FONT)), text,
+			HORIZONTAL_ALIGNMENT_CENTER, size.x, FONT, -1, Palette.INK)
