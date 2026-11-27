@@ -486,7 +486,8 @@ static func spec_line(m: ParkMap, shed: Vector2i, s: String) -> String:
 func _status() -> String:
 	var out: Array[String] = []
 	if sim.closed.has(origin):
-		out.append("Wrecked. Reopens in %d s" % ceili(float(sim.closed[origin] - sim.tick) / ParkSim.TPS))
+		var left := ceili(float(sim.closed[origin] - sim.tick) / ParkSim.TPS)
+		out.append("Wrecked. Needs a repair" if sim.closed[origin] >= ParkSim.UNTIL_REPAIRED else "Wrecked. Reopens in %d s" % left)
 	var st := sim.building_status(origin)
 	if "littered" in st:
 		out.append("Littered. A janitor will clean it")
