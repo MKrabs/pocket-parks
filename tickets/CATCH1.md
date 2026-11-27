@@ -1,13 +1,13 @@
 ---
 id: CATCH1
 title: First catch: slow motion, camera on the guard and the actor, a crime prop
-status: doing
+status: todo
 deps: ONB3
 area: gameplay
 parent: 0.7
 human: false
-owner: worker-CATCH1
-since: 2026-11-27T19:09:23
+owner: 
+since: 2026-11-27T19:15:49
 ---
 ## Goal
 `docs/design/game.md` → "The park tree", First catch. The first time a bad actor is caught in your park (guard or accusation),
@@ -17,3 +17,5 @@ back to the speed the player had. Once per park, saved. Clicks during it are ign
 ## Acceptance
 Tests: the slow-down curve and restore are pure and checked; it fires once and is saved. Shots: the four props side by side; a
 frame mid-intermission. `./gd check` ok. CHANGELOG line. Not verifiable in a still: the easing feel.
+
+> **todo 2026-11-27T19:15:49:** paused by the owner (offline); unfinished work is uncommitted in this worktree: read git status and continue from it

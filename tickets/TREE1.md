@@ -1,13 +1,13 @@
 ---
 id: TREE1
 title: Park tree logic: gate checklist, tiers, nodes, points, two themes
-status: doing
+status: todo
 deps: 
 area: progression
 parent: 0.8
 human: false
-owner: worker-TREE1
-since: 2026-11-27T19:09:25
+owner: 
+since: 2026-11-27T19:15:49
 ---
 ## Goal
 `docs/design/game.md` → "The park tree". Pure logic in `scripts/park_tree.gd` (no nodes), saved with the park:
@@ -20,3 +20,5 @@ checklists for all 5 themes yourself, list them in the handoff. No UI in this ti
 ## Acceptance
 `tests/test_park_tree.gd`: each gate condition, tier opening, points, a node buy, the two-theme rule, drop = frozen, save round
 trip. `./gd check` ok.
+
+> **todo 2026-11-27T19:15:49:** paused by the owner (offline); unfinished work is uncommitted in this worktree: read git status and continue from it
