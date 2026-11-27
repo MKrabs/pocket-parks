@@ -18,12 +18,20 @@ const LIST := [
 		"line": "This park could become anything. What do you dream of?"},
 ]
 const FAREWELL := "It's yours now."
+const WARNING := "Some guests aren't who they seem. A guard helps."
+const ACTORS_DAY := 3  # a new park gets only honest guests before this day
 # Theme pack -> [shown name, one of its buildings for the picker].
 const DIRECTIONS := {"zoo": ["Zoo", "zoo_gate"], "amusement": ["Amusement park", "amu_wheel"],
 	"conference": ["Conference", "conf_stage"], "festival": ["Food festival", "fest_truck"], "cinema": ["Cinema park", "cin_big"]}
 
 var step := 0  # index into LIST of the current goal; LIST.size() = all done
 var direction := ""  # the theme picked in goal 6
+var fresh := false  # started as a new park (run-down start); old saves and the finished test park are not
+var warned := false  # the caretaker has said WARNING
+
+## Bot friends send no bad actors yet.
+func honest_only(day: int) -> bool:
+	return fresh and day < ACTORS_DAY
 
 func finished() -> bool:
 	return step >= LIST.size()
@@ -62,13 +70,15 @@ func reward_text(i: int) -> String:
 	return "$%d" % LIST[i]["money"] if LIST[i].has("money") else "%d XP" % LIST[i]["xp"]
 
 func state() -> Dictionary:
-	return {"step": step, "direction": direction}
+	return {"step": step, "direction": direction, "fresh": fresh, "warned": warned}
 
 ## From a saved state; a save without one (from before the goals) has them all done.
 static func of(d: Dictionary) -> Goals:
 	var g := Goals.new()
 	g.step = int(d.get("step", LIST.size()))
 	g.direction = str(d.get("direction", ""))
+	g.fresh = d.get("fresh", false) == true
+	g.warned = d.get("warned", false) == true
 	return g
 
 static func _decor_by_path(map: ParkMap) -> bool:

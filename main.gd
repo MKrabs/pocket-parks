@@ -130,6 +130,8 @@ func _ready() -> void:
 		_seed(full)
 		if full:
 			goals.step = Goals.LIST.size()
+		else:
+			goals.fresh = true
 	else:
 		goals = Goals.of(saved.get("goals", {}))
 		Buildings.use(saved["theme"])
@@ -196,6 +198,7 @@ func _ready() -> void:
 		bar.fill())
 	add_child(hud)
 	goal_card.show_goal(goals)
+	hud.visit.visible = goals.finished()
 	if not goals.finished():
 		walkers.keeper = {"pos": Vector2(sim._entrance) + KEEPER_AT}
 	identity.saved.connect(func(nick: String, park: String, colour: String) -> void:
@@ -360,11 +363,19 @@ func _tick_goals(delta: float) -> void:
 
 func _goal_changed() -> void:
 	goal_card.show_goal(goals)
+	hud.visit.visible = goals.finished()
 	_line_in = 0.8
 	save()
 	if goals.finished():
-		walkers.say(WalkerView.KEEPER, Goals.FAREWELL)
-		get_tree().create_timer(WalkerView.BUBBLE_TIME).timeout.connect(func() -> void: walkers.keeper = {})
+		_keeper_says(Goals.FAREWELL)
+
+## The caretaker steps out by the gate (if gone), says `line` and leaves once the goals are done.
+func _keeper_says(line: String) -> void:
+	walkers.keeper = {"pos": Vector2(sim._entrance) + KEEPER_AT}
+	walkers.say(WalkerView.KEEPER, line)
+	get_tree().create_timer(WalkerView.BUBBLE_TIME).timeout.connect(func() -> void:
+		if goals.finished():
+			walkers.keeper = {})
 
 ## Who is in our park in person: the HUD chip, and a toast as each one arrives or leaves (only while we're home).
 func _presence(list: Array) -> void:
@@ -604,7 +615,7 @@ func advance(ticks: int) -> void:
 			var kinds: Array = []
 			for k in _rng.randi_range(2, 4):
 				kinds.append("guest")
-			for k in _rng.randi_range(0, 2):
+			for k in 0 if goals.honest_only(hud.day) else _rng.randi_range(0, 2):
 				kinds.append(ParkSim.KINDS[_rng.randi_range(1, ParkSim.KINDS.size() - 1)])
 			send_group(BOTS[_rng.randi() % BOTS.size()], kinds)
 	_unsaved += ticks
@@ -613,6 +624,9 @@ func advance(ticks: int) -> void:
 		save()
 	for e: Dictionary in sim.events.slice(_reported):
 		toasts.add(e["kind"], _report(e), e["origin"], e)
+	if goals.fresh and not goals.warned and sim.events.size() > _reported:
+		goals.warned = true
+		_keeper_says(Goals.WARNING)
 	_reported = sim.events.size()
 	for u: Dictionary in sim.leveled:
 		toasts.add("levelup", "%s is now a Lv %d %s specialist" % [u["name"], u["level"], Specialties.ALL[u["spec"]]["name"]], u["shed"])

@@ -18,6 +18,8 @@ and the game shows the latest entry in its "What's new" card.
 - **Habitat card:** the picker shows only the animals you can buy for that fence (new ones are announced when you
   level up). Once a habitat has animals, its card shows that species, how many live there (out of 4), their needs
   and "Buy one more". Animals and decor go in only once the fence is built.
+- **Systems arrive over time in a new park:** friends send only honest guests until day 3, the caretaker warns you
+  when the first troublemaker strikes, and the Visit button appears once the goals are done or skipped.
 ### Fixed
 - **Lag:** the game no longer freezes for a second or so every two seconds on computers with several network
   connections (finding nearby parks waited on them), and busy parks with litter around stutter less.
