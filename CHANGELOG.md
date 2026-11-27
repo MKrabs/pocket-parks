@@ -13,6 +13,9 @@ and the game shows the latest entry in its "What's new" card.
 ### Fixed
 - **Lag:** the game no longer freezes for a second or so every two seconds on computers with several network
   connections (finding nearby parks waited on them), and busy parks with litter around stutter less.
+### Fixed
+- Cards, bars and buttons now own the mouse: scrolling a card no longer zooms the map at its ends, and hovering a
+  panel no longer shows tooltips or highlights of the buildings behind it.
 
 ## [0.5.0] - 2026-11-27: Progression and polish
 

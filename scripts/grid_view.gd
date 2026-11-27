@@ -26,7 +26,7 @@ var tile_hover := false:  # tint the hovered tile (place mode only; Select mode 
 
 func _process(_delta: float) -> void:
 	var c := IsoGrid.to_cell(get_local_mouse_position())
-	if not IsoGrid.in_bounds(c):
+	if not IsoGrid.in_bounds(c) or get_viewport().gui_get_hovered_control():  # panels hide the world under them
 		c = NONE
 	if c != hovered:
 		hovered = c
