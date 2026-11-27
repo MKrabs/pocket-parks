@@ -11,7 +11,7 @@ from datetime import datetime
 from pathlib import Path
 
 ROOT = Path(os.environ.get("TIX_DIR", Path(__file__).resolve().parent / "tickets"))
-WIP_LIMIT = int(os.environ.get("TIX_WIP", 3))
+WIP_LIMIT = int(os.environ.get("TIX_WIP", 4))
 REVIEW_LIMIT = int(os.environ.get("TIX_REVIEW", 4))
 FIELDS = ["id", "title", "status", "deps", "area", "parent", "human", "owner", "since"]
 ORDER = ["doing", "review", "blocked", "todo", "done"]

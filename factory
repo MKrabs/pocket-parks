@@ -46,7 +46,7 @@ run_wall() {  # one live interactive worker in a tmux pane; closes it once the t
   worktree "$id" || return
   pane="$(tmux split-window -d -t "$WALL:0" -c "$ROOT/.claude/worktrees/$id" -P -F '#{pane_id}' \
      env "${CLEAN[@]}" TIX_DIR="$TIX_DIR" timeout --foreground "$TIMEOUT" claude "$(prompt "$id")" \
-     --agent worker -n "worker-$id" --permission-mode acceptEdits \
+     --agent worker -n "worker-$id" --permission-mode auto \
      --allowedTools "${ALLOW[@]}" --disallowedTools "${DENY[@]}")" \
     || { ./tix block "$id" "could not open a tmux pane"; return; }
   tmux set -p -t "$pane" @ticket "$id"; ./wall layout

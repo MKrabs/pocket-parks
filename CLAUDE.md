@@ -3,7 +3,7 @@
 Isometric park builder in Godot 4.6 (GDScript). You build and run a park; themes (zoo,
 festival, ...) are data packs. Conflict is implicit: you visit parks and send in guests and hidden bad actors. **The game definition
 lives in `docs/design/game.md`. Read it before any gameplay ticket.** Current phase:
-0.3 "a nicer park" (see the Roadmap in the design doc). Everything that doc marks
+0.3–0.6 are built (released as 0.5.0); waiting on the owner (GATE6, ONB). See the Roadmap in the design doc. Everything that doc marks
 Parked stays parked.
 
 ## Roles
@@ -18,7 +18,7 @@ Parked stays parked.
 ## How work flows
 - `tickets/<ID>.md` = one ticket. Header: status, deps, area, parent, human.
 - `./factory` claims every READY ticket (todo + deps done + not human), up to the WIP
-  limit of 3. It runs one `worker` per ticket in `.claude/worktrees/<ID>` on branch
+  limit of 4. It runs one `worker` per ticket in `.claude/worktrees/<ID>` on branch
   `t/<ID>`, headless, capped per run (`FACTORY_BUDGET_USD`, default $3).
 - `./wall` = tmux view: board on the left, live worker panes on the right.
 - `./tix board`, `./tix approve ID` (merges the branch), `./tix reject ID "why"`,
