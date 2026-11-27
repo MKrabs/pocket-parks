@@ -10,11 +10,19 @@ const ROLES := ["entrance", "path", "attraction", "shop", "decor", "staff"]
 
 static var active := "zoo"
 static var _themes: Dictionary = {}  # theme id -> {building id -> def}, filled on first use
+static var _defs: Dictionary = {}  # building id -> def over every theme plus habitat items (get_def runs per frame)
+static var _families: Dictionary = {}  # building id -> its variants list, for ids that have one
 
 static func themes() -> Dictionary:
 	if _themes.is_empty():
 		_themes = {"zoo": ZooTheme.catalog(), "festival": FestivalTheme.catalog(), "cinema": CinemaTheme.catalog(),
 			"amusement": AmusementTheme.catalog(), "conference": ConferenceTheme.catalog()}
+		_defs = Animals.ITEMS.duplicate()
+		for t: Dictionary in _themes.values():
+			_defs.merge(t, true)
+			for d: Dictionary in t.values():
+				for v: String in d.get("variants", []):
+					_families[v] = d["variants"]
 	return _themes
 
 static func use(theme_id: String) -> void:
@@ -23,10 +31,8 @@ static func use(theme_id: String) -> void:
 
 ## Definition for any building id, searching every theme. {} if unknown.
 static func get_def(id: String) -> Dictionary:
-	for t: Dictionary in themes().values():
-		if t.has(id):
-			return t[id]
-	return Animals.ITEMS.get(id, {})  # habitat decor items
+	themes()
+	return _defs.get(id, {})
 
 ## Building ids of the active theme, in catalog order.
 static func ids() -> Array:
@@ -37,11 +43,8 @@ static func ids_with_role(role: String) -> Array:
 
 ## Size variants of `id`, smallest first (the first one names them in "variants"); [id] if it has none.
 static func family(id: String) -> Array:
-	for t: Dictionary in themes().values():
-		for d: Dictionary in t.values():
-			if id in d.get("variants", []):
-				return d["variants"]
-	return [id]
+	themes()
+	return _families.get(id, [id])
 
 const MAX_LEVEL := 3
 

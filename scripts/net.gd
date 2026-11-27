@@ -63,6 +63,8 @@ var _host := ENetMultiplayerPeer.new()
 var _visitors := 0
 var _sent_map := PackedByteArray()
 var _udp := PacketPeerUDP.new()
+var _out := PacketPeerUDP.new()  # announce sends only, from a worker thread
+var _task := -1  # the announce in flight (WorkerThreadPool id)
 var _client: ENetMultiplayerPeer
 
 func _ready() -> void:
@@ -75,6 +77,8 @@ func _exit_tree() -> void:
 	leave()
 	_host.close()
 	_udp.close()
+	if _task >= 0:
+		WorkerThreadPool.wait_for_task_completion(_task)
 
 ## Host on the first free game port and listen on the first free discovery port.
 func start() -> void:
@@ -106,6 +110,7 @@ func start() -> void:
 			udp_port = p
 			break
 	_udp.set_broadcast_enabled(true)
+	_out.set_broadcast_enabled(true)
 
 ## One network step; `delta` in seconds.
 func poll(delta: float) -> void:
@@ -136,16 +141,26 @@ func poll(delta: float) -> void:
 		_send(_host, 0, _live_msg())
 	_poll_client()
 
-## Tell every discovery port, on the LAN and on this machine, that our park is here.
+## Tell every discovery port, on the LAN and on this machine, that our park is here. Sent off the main thread:
+## put_packet retries until the socket's buffer has room, and broadcasts into interfaces with no carrier (idle Docker
+## bridges) fill it, which froze the game for a second or more every ANNOUNCE_EVERY.
 func announce() -> void:
 	if port == 0:
 		return
+	if _task >= 0:
+		if not WorkerThreadPool.is_task_completed(_task):
+			return  # the last one is still going out
+		WorkerThreadPool.wait_for_task_completion(_task)
 	var msg := var_to_bytes({"id": _id, "name": park_name, "player": player, "nick": nick, "colour": colour, "port": port,
 		"theme": theme})
-	for ip in ["255.255.255.255", "127.0.0.1"] + Net.broadcasts(IP.get_local_addresses()):
+	var ips: Array = ["255.255.255.255", "127.0.0.1"] + Net.broadcasts(IP.get_local_addresses())
+	_task = WorkerThreadPool.add_task(Net._send_all.bind(_out, ips, msg))
+
+static func _send_all(out: PacketPeerUDP, ips: Array, msg: PackedByteArray) -> void:
+	for ip: String in ips:
 		for p in range(DISCO_PORT, DISCO_PORT + DISCO_PORTS):
-			_udp.set_dest_address(ip, p)
-			_udp.put_packet(msg)
+			out.set_dest_address(ip, p)
+			out.put_packet(msg)
 
 func _listen() -> void:
 	while _udp.get_available_packet_count() > 0:
