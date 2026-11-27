@@ -67,6 +67,18 @@ func _init() -> void:
 	ok(packed < varied, "a packed area scores lower than one with open grass (%.2f < %.2f)" % [packed, varied])
 	ok(packed >= -1.0 and varied <= 1.0, "charm stays in -1..1")
 
+	var wsim := ParkSim.new(park(10, {Vector2i(4, 8): "snack_stand", Vector2i(5, 8): "snack_stand", Vector2i(6, 6): "tree", Vector2i(4, 6): "fountain"}), 1)
+	wsim.litter[Vector2i(6, 7)] = true
+	wsim.closed[Vector2i(4, 8)] = true
+	for c: Vector2i in [cell, Vector2i(2, 7), Vector2i(9, 7)]:
+		var t := wsim.charm_terms(c)
+		var sum: float = t.values().reduce(func(a: float, b: float) -> float: return a + b, 0.0)
+		ok(is_equal_approx(sum, wsim.charm(c)), "breakdown terms add up to the tile's charm at %s (%.3f vs %.3f)" % [c, sum, wsim.charm(c)])
+	var t5 := wsim.charm_terms(cell)
+	ok(t5["decor"] > 0 and t5["water"] > 0 and t5["same building repeated"] < 0 and t5["litter"] < 0 and t5["wrecked"] < 0, "each term shows up: %s" % t5)
+	var text := CharmView.breakdown(t5, wsim.charm(cell))
+	ok(text.contains("+ ") and text.contains("− ") and text.contains("litter") and not text.contains("clutter"), "breakdown lists the non-zero terms:\n" + text)
+
 	# Same 12-tile walk to a stand at (13,7): lined with trees and grass, or through a paved square.
 	var stand := Vector2i(13, 7)
 	var trees := {stand: "snack_stand"}

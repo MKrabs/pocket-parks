@@ -6,6 +6,11 @@ and the game shows the latest entry in its "What's new" card.
 
 ## [Unreleased]
 
+### Changed
+- **Charm view explains itself:** its legend names the three colours (dull, pleasant, lovely) and says what raises and
+  lowers charm. Hover a path in charm view to see why it scores what it does (decor, water, variety, open space, the
+  same building repeated, clutter, litter, wrecks). The ♥ and ~ over guests after a stroll are bigger.
+
 ## [0.5.0] - 2026-11-27: Progression and polish
 
 ### Changed

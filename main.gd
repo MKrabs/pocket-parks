@@ -350,6 +350,8 @@ func _hover(world: Vector2, screen: Vector2) -> void:
 		text = InfoCard.guest_title(_guest(g))
 	elif s >= 0:
 		text = (sim.staff[s]["kind"] as String).capitalize()
+	elif charm.visible and o != GridView.NONE and Buildings.get_def(zoo.map.buildings[o])["role"] == "path":
+		text = CharmView.breakdown(sim.charm_terms(cell), sim.charm(cell))
 	elif o != GridView.NONE:
 		var i := zoo.map.item_at(o, cell)
 		text = InfoCard.building_name(zoo.map, o) if i < 0 else Animals.ITEMS[zoo.map.habitats[o]["items"][i]["id"]]["name"]
