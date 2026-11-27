@@ -59,22 +59,21 @@ func rebuild() -> void:
 		add_child(HabitatView.of(map.buildings[o], map.habitats[o]["cells"], o, "floor"))
 	for o: Vector2i in origins:
 		if map.habitats.has(o):
+			# Per cell: the back fence piece sorts behind what stands on the cell (same row, added first), the front
+			# piece and the dome shell above it one row further (added after the items, so they win ties).
 			var cs: Array = map.habitats[o]["cells"]
-			var front := 0
-			for c: Vector2i in cs:
-				var f := HabitatView.of(map.buildings[o], cs, o, "fence")
-				f.cell = c
-				f.z_index = 2 * (c.x + c.y)
-				add_child(f)
-				front = maxi(front, c.x + c.y)
-			var dome := HabitatView.of(map.buildings[o], cs, o, "dome")
-			dome.z_index = 2 * front
-			add_child(dome)
+			var id: String = map.buildings[o]
 			var h: Dictionary = map.habitats[o]
+			for c: Vector2i in cs:
+				_habitat_piece(id, cs, o, "back", c, 2 * (c.x + c.y))
 			for it: Dictionary in h.get("items", []):
 				add_child(_item_view(it))
 			for i in h.get("count", 0):
 				add_child(AnimalView.of(h["animal"], h, i))
+			for c: Vector2i in cs:
+				_habitat_piece(id, cs, o, "front", c, 2 * (c.x + c.y + 1))
+				if Buildings.get_def(id)["habitat"] == "net":
+					_habitat_piece(id, cs, o, "dome", c, 2 * (c.x + c.y + 1))
 			continue
 		var v := BuildingView.new(map.buildings[o])
 		v.origin = o
@@ -208,6 +207,12 @@ func place_item(o: Vector2i, id: String) -> void:
 	item = id
 	item_in = o
 	update_ghost()
+
+func _habitat_piece(id: String, cs: Array, o: Vector2i, layer: String, c: Vector2i, z: int) -> void:
+	var v := HabitatView.of(id, cs, o, layer)
+	v.cell = c
+	v.z_index = z
+	add_child(v)
 
 ## One decor item of a habitat, drawn like a building; flat ones (pools) lie under the animals on their cells.
 func _item_view(it: Dictionary) -> BuildingView:
