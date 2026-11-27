@@ -205,11 +205,14 @@ The build bar **auto-hides**:
 - The game shows its version and a **"What's new"** card: once after an update, and any time from the version label.
 
 ## First start (Decided by owner 2026-11-27; steps and numbers are Defaults)
-A new player gets a **run-down park and a caretaker**, not a finished zoo and a form. The tutorial teaches the verbs
+A new player gets a **run-down, neutral park and a caretaker**, not a finished zoo and a form. The park becomes a zoo,
+an amusement park, a convention, a food festival or a cinema park only when the player picks a direction (goal 6). The tutorial teaches the verbs
 (repair, path, build, open, decorate); strategy (charm, specialties, crime, sending) is found by playing.
 - **Only for a new park.** Existing saves never see it. F9 (new park) starts it again. A **Skip** on the goal card
   marks every goal done.
-- **The run-down start:** today's seeded layout with the gate **wrecked**, gaps in the path, no snack stands and no
+- **The neutral park:** a basic theme pack of its own (gate, path, tree, bench or fountain, pond, snack cart, builder
+  shed), no theme flavour, no habitats.
+- **The run-down start:** today's seeded layout, in the neutral pack, with the gate **wrecked**, gaps in the path, no snack stands and no
   habitat. The builder shed and its builder are there. $500. The gate is **closed**: no guests arrive until goal 4.
 - **The caretaker:** a bean standing by the gate. One speech-bubble line per goal, nothing to click through.
 - **Goals:** a small card under the park name shows the current goal and its reward (money or XP):
@@ -218,12 +221,13 @@ A new player gets a **run-down park and a caretaker**, not a finished zoo and a 
   3. *Build a snack stand*: the bar and placing.
   4. *Open the gate*: the first guests and the first end-of-day card.
   5. *Plant a tree beside a path*: the first ♥, and a hint at C (charm view).
-  6. *Paint a habitat and buy an animal*. Then: "It's yours now." The card goes away.
+  6. *Choose your direction*: the caretaker offers the theme packs (zoo, amusement park, conference, food festival,
+     cinema). Picking one switches the build bar to it; what you built stays. Then: "It's yours now." The card goes away.
 - **Systems arrive over time:** bot friends send only honest guests until **day 3**. The first bad actor gets a
   caretaker line ("Some guests aren't who they seem. A guard helps."). The **Visit** button appears once the goals are
   done.
-- **Default:** the start stays the zoo theme on the meadow. When TREE and BIOME are designed, only the start map and its
-  dressing change; the goals stay.
+- **Default:** the direction pick is a one-time theme switch, the stand-in for TREE. When TREE and BIOME are designed,
+  goal 6 becomes the first step of the tree and the start map gets its biome dressing; the other goals stay.
 
 ## Roadmap (updated 2026-11-27, evening)
 **Done:**

@@ -18,3 +18,5 @@ Biomes (BIOME): pick by look at the start; the tutorial is the same in each, onl
 
 > **done 2026-11-27:** owner: build the onboarding. Written up in docs/design/game.md → "First start" (A light + C + D + E).
 Default taken: the start stays the zoo on the meadow; TREE/BIOME change only the start map later. Build tickets: ONB1 → ONB2 → ONB3 (in a row, they all touch main.gd).
+
+> **owner 2026-11-27:** the start is a neutral park, not the zoo. Added NEU1 (neutral pack); goal 6 = choose your direction; ONB2 now waits for NEU1.

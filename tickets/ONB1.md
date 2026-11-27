@@ -1,13 +1,13 @@
 ---
 id: ONB1
 title: Run-down start: wrecked gate, path gaps, gate closed until opened
-status: todo
+status: doing
 deps: ONB
 area: onboarding
 parent: 0.7
 human: false
-owner: 
-since: 
+owner: worker-ONB1
+since: 2026-11-27T14:30:53
 ---
 ## Goal
 `docs/design/game.md` → "First start", the run-down start. A new park (no save, or F9) starts from today's `SEED` layout in
