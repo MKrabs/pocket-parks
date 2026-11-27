@@ -111,6 +111,11 @@ static func footprint(id: String, origin: Vector2i, rot := 0) -> Array[Vector2i]
 			out.append(origin + Vector2i(x, y))
 	return out
 
+## Origin that puts `cell` (under the cursor) in the middle of `id`'s footprint turned `rot` times.
+## ponytail: even sides have no middle cell; the cursor takes the one just past it (2×2: origin + (1, 1)).
+static func anchor(id: String, cell: Vector2i, rot := 0) -> Vector2i:
+	return cell - size(id, rot) / 2
+
 func rotation(origin: Vector2i) -> int:
 	return rotations.get(origin, 0)
 
