@@ -11,6 +11,10 @@ and the game shows the latest entry in its "What's new" card.
   The park stays closed (no guests, no groups from friends) until the gate is repaired and joined to the path.
   Existing parks are not affected.
 
+### Fixed
+- Habitat fences, glass and walls are one continuous structure: pieces meet exactly at every corner (inner corners
+  too) with rounded outer corners, and animals, decor, trees and buildings no longer poke through fences or aviary domes.
+
 ## [0.5.0] - 2026-11-27: Progression and polish
 
 ### Changed
