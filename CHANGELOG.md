@@ -8,8 +8,13 @@ and the game shows the latest entry in its "What's new" card.
 
 ### Changed
 - **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
-  The park stays closed (no guests, no groups from friends) until the gate is repaired and joined to the path.
+  The park stays closed (no guests, no groups from friends) until you open the gate.
   Existing parks are not affected.
+### Added
+- **A caretaker and six goals for a new park:** a small card under the park name shows the next step and its reward
+  (repair the gate, fill the path, build a snack stand, open the gate, plant a tree, choose your direction). The
+  caretaker by the gate says what to do. After the gate is fixed you name your park, and the last goal lets you turn
+  it into a zoo, amusement park, conference, food festival or cinema park. Skip ends the goals at any time.
 ### Fixed
 - **Lag:** the game no longer freezes for a second or so every two seconds on computers with several network
   connections (finding nearby parks waited on them), and busy parks with litter around stutter less.

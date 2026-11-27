@@ -17,6 +17,7 @@ var _nick := LineEdit.new()
 var _park := LineEdit.new()
 var _swatches: Array[Button] = []
 var _ok: Button
+var _head := Hud._label(20)
 
 ## A name of NAME_MIN..`most` characters once trimmed.
 static func valid(text: String, most := NAME_MAX) -> bool:
@@ -35,10 +36,8 @@ func _ready() -> void:
 	_card.custom_minimum_size = Vector2(300, 0)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 10)
-	var head := Hud._label(20)
-	head.add_theme_font_override("font", Palette.FONT_BOLD)
-	head.text = "Who are you?"
-	col.add_child(head)
+	_head.add_theme_font_override("font", Palette.FONT_BOLD)
+	col.add_child(_head)
 	for f: Array in [[_nick, "Your name", NAME_MAX], [_park, "Your park's name", PARK_MAX]]:
 		col.add_child(_hint(f[1]))
 		col.add_child(_field(f[0], f[2]))
@@ -79,7 +78,8 @@ func is_open() -> bool:
 	return _card.visible
 
 ## Show the card filled with the current values.
-func open(nick: String, park: String, colour_id: String) -> void:
+func open(nick: String, park: String, colour_id: String, title := "Who are you?") -> void:
+	_head.text = title
 	_nick.text = nick
 	_park.text = park
 	colour = colour_id if COLOURS.has(colour_id) else "SKY"

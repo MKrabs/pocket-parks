@@ -53,7 +53,7 @@ func _initialize() -> void:
 		map.place("park_path", Vector2i(x, 11))
 	sim.load_map(map)
 	sim.step()
-	ok(sim.open, "repaired and connected: open")
+	ok(not sim.open, "repaired and connected: still closed until the Open button")
 
 	var full := ParkSim.new(map, 2)
 	full.open = false

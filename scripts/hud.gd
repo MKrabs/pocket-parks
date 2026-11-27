@@ -52,6 +52,7 @@ var names_open := false   # the presence chip lists names (hover or click) inste
 var _here_chip: PanelContainer
 var _here_dots := HBoxContainer.new()
 var _here_label := _label(14)
+var goal_card: Control  # set before _ready: shown under the park name (GoalCard)
 var _rcol: Control  # the top-right column (money row, presence chip): toasts start below it
 
 ## Screen y just below the top-right column, for CrimeToasts.top.
@@ -117,6 +118,8 @@ func _ready() -> void:
 	var tl := VBoxContainer.new()
 	tl.add_theme_constant_override("separation", 8)
 	tl.add_child(left)
+	if goal_card:
+		tl.add_child(goal_card)
 	var bl := _panel()
 	bl.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
 	_bl.add_theme_constant_override("separation", 6)
