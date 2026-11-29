@@ -30,7 +30,7 @@ const THEMES := {
 		{"check": [
 			{"text": "3 animal species", "kind": "species", "n": 3},
 			{"text": "A habitat at comfort 80", "kind": "comfort", "n": 80},
-			{"text": "A zoo building at level 2", "kind": "level", "lv": 2, "ids": ["snack_stand", "pond", "fountain", "tree"]},
+			{"text": "A habitat at level 2", "kind": "level", "lv": 2, "ids": ["habitat"]},
 		], "nodes": {
 			"glass": {"name": "Glass Habitat", "cost": 2, "builds": ["habitat_glass"], "animals": ["otter", "platypus"]},
 			"wall": {"name": "Wall Habitat", "cost": 2, "builds": ["habitat_wall"], "animals": ["takin"]},

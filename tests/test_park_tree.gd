@@ -63,7 +63,7 @@ func _init() -> void:
 	ok(not t.buy("zoo", "glass", 9), "tier-2 node locked at tier 1")
 	ok(not t.buy("zoo", "pond", 2), "no points left at level 2")
 
-	# zoo tier 2: 3 species, a habitat at comfort 80, a zoo building at Lv 2
+	# zoo tier 2: 3 species, a habitat at comfort 80, a habitat at Lv 2
 	var cells: Array[Vector2i] = []
 	for i in 6:
 		cells.append(Vector2i(50 + i % 3, 50 + i / 3))
@@ -79,8 +79,8 @@ func _init() -> void:
 	ok(not ParkTree.met({"kind": "species", "n": 3}, m), "an empty habitat's species doesn't count")
 	m.habitats[Vector2i(70, 50)]["count"] = 1
 	t.update(m)
-	ok(t.tiers["zoo"] == 1, "no zoo building at Lv 2 yet")
-	var snack := put(m, "snack_stand", 2)
+	ok(t.tiers["zoo"] == 1, "no habitat at Lv 2 yet")
+	var snack := put(m, "habitat", 2)
 	t.update(m)
 	ok(t.tiers["zoo"] == 2, "checklist met: tier 2 opens")
 	ok(t.tiers["zoo"] == 2, "tier 3 has no nodes yet, stays closed")
