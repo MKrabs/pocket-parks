@@ -1,10 +1,15 @@
 extends SceneTree
-# Mid-intermission of the first catch: a guard has just caught a hooligan; the shot lands in the hold.
-# ./gd shot shots/CATCH1.png 8 res://tests/show_first_catch.gd
+# The first catch, repeatable: first_caught is reset and a catch fires next to a guard every CYCLE s, cycling the four
+# crime kinds (hooligan, thief, spy, litterbug). The first fires at 4.7 s.
+# ./gd shot shots/CATCH1.png 7 res://tests/show_first_catch.gd   (mid-panel, hooligan)
+# ./gd demo res://tests/show_first_catch.gd                      (watch it loop)
 
+const CYCLE := 8.0
+const KINDS := ["hooligan", "thief", "spy", "litterbug"]
 var main: Node2D
 var _t := 0.0
-var _fired := false
+var _next := 4.7  # whole-second shots land 0.3 s in (the reaction) or 2.3 s in (the panel)
+var _n := 0
 
 func _initialize() -> void:
 	RenderingServer.set_default_clear_color(Palette.CREAM)
@@ -13,10 +18,14 @@ func _initialize() -> void:
 
 func _process(delta: float) -> bool:
 	_t += delta
-	if _t >= 6.0 and not _fired:
-		_fired = true
-		var sim: ParkSim = main.sim
-		var cell: Vector2 = sim.staff[0]["pos"] + Vector2(1, 0) if not sim.staff.is_empty() else Vector2(8, 8)
-		sim.arrests.append({"tick": sim.tick, "pos": cell, "guard": 0 if not sim.staff.is_empty() else -1,
-			"amount": 30, "wrongful": false, "kind": "hooligan"})
+	if _t < _next:
+		return false
+	_next += CYCLE
+	var sim: ParkSim = main.sim
+	sim.first_caught = false
+	var g := _n % 2 if sim.staff.size() > 1 else (0 if not sim.staff.is_empty() else -1)
+	var cell: Vector2 = sim.staff[g]["pos"] + Vector2(1, 0) if g >= 0 else Vector2(8 + _n % 3 * 4, 8)
+	sim.arrests.append({"tick": sim.tick, "pos": cell, "guard": g, "amount": 30, "wrongful": false,
+		"kind": KINDS[_n % KINDS.size()]})
+	_n += 1
 	return false

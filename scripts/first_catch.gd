@@ -1,26 +1,32 @@
 class_name FirstCatch
-extends Node2D
-# The first catch in your park (docs/design/game.md → The park tree, First catch): the game eases down to SLOW×, the
-# camera eases onto the guard (or the spot) and the actor, who holds up its crime's prop, then everything eases back.
-# Once per park (sim.first_caught, saved). A click during it skips to the ease back; the click does nothing else.
+extends CanvasLayer
+# The first catch in your park, as a comic cut-in (docs/design/game.md → The park tree, First catch). The camera stays;
+# the whole park eases down to SLOW×. A short reaction at the spot, then an InsetPanel slides in beside it with a
+# close-up of the guard and the actor holding its crime's prop, holds, slides out, and the park speeds up again.
+# Once per park (sim.first_caught, saved). A click skips to the slide out and does nothing else; the wheel doesn't.
 
 const SLOW := 0.1      # game speed at the bottom of the curve (× the player's own speed, which is never touched)
 const EASE_IN := 1.0   # s real time, down to SLOW
-const HOLD := 2.5      # s real time at SLOW
+const REACT := 0.5     # s: the reaction at the spot, before the panel comes in
+const SLIDE := 0.3     # s: the panel sliding in, and out again
+const PANEL := 2.0     # s the panel holds
+const OUT := REACT + SLIDE + PANEL + SLIDE  # the panel is gone; the actor puffs; the park eases back
+const HOLD := OUT - EASE_IN                 # s real time at SLOW
 const EASE_OUT := 1.0  # s real time, back to 1×
-const ZOOM := 1.8      # camera zoom while it frames the catch
-const PROP_SIZE := 3.0
-const BODY := Palette.BUTTER  # the actor's bean (the sim drops it on arrest; this node draws it until it puffs)
+const SIZE := Vector2(300, 200)  # panel px
+const SAFE := Rect2(24, 96, 48, 150)  # screen inset kept clear for the HUD: left, top, right+left, bottom+top
+## Reaction per crime kind: hooligan and litterbug get a bystander's shout, a thief's bills fly off, a spy gets a "!".
+const SHOUTS := {"hooligan": "Hey!", "litterbug": "Bin it!"}
+const GUARD := Palette.SKY
+const ACTOR := Palette.BUTTER
 
 var sim: ParkSim
-var cam: Camera2D
 var active := false
 var t := 0.0  # s real time since it started
+var panel := InsetPanel.new()
 var _seen := 0  # sim.arrests already looked at
 var _catch: Dictionary = {}
-var _focus := Vector2.ZERO  # world px
-var _from_pos := Vector2.ZERO
-var _from_zoom := Vector2.ONE
+var _spot := Node2D.new()  # draws the reaction, in screen px
 
 ## Game speed factor `s` s into the moment: 1 → SLOW over EASE_IN, SLOW for HOLD, SLOW → 1 over EASE_OUT. Pure.
 static func scale_at(s: float) -> float:
@@ -30,16 +36,20 @@ static func scale_at(s: float) -> float:
 		return SLOW
 	return lerpf(SLOW, 1.0, smoothstep(EASE_IN + HOLD, EASE_IN + HOLD + EASE_OUT, s))
 
-## How far the camera is moved onto the catch (0 = where the player had it, 1 = framed). Follows the speed curve.
-static func weight_at(s: float) -> float:
-	return (1.0 - scale_at(s)) / (1.0 - SLOW)
+## How far the panel is in (0 = off screen, 1 = in place) `s` s into the moment. Pure.
+static func slide_at(s: float) -> float:
+	return clampf(minf((s - REACT) / SLIDE, (OUT - s) / SLIDE), 0.0, 1.0)
 
 ## The factor main multiplies the game speed by right now.
 func scale() -> float:
 	return scale_at(t) if active else 1.0
 
 func _ready() -> void:
-	z_index = 1390  # above walkers, below Feedback's coins and puffs
+	layer = 30  # over the HUD, under the goal card and dialogs
+	add_child(_spot)
+	_spot.draw.connect(_draw_reaction)
+	panel.content = _draw_closeup
+	add_child(panel)
 
 func _process(delta: float) -> void:
 	step(delta)
@@ -48,7 +58,7 @@ func _process(delta: float) -> void:
 func step(delta: float) -> void:
 	if not visible:  # main hides it while away visiting: catches at home don't play, and one under way just ends
 		_seen = sim.arrests.size()
-		active = false
+		_stop()
 		return
 	if not active and not sim.first_caught:
 		for a: Dictionary in sim.arrests.slice(_seen):
@@ -59,15 +69,14 @@ func step(delta: float) -> void:
 	if not active:
 		return
 	t += delta
-	var w := weight_at(t)
-	cam.position = _from_pos.lerp(_focus, w)
-	cam.zoom = _from_zoom.lerp(Vector2.ONE * ZOOM, w)
-	if t >= EASE_IN + HOLD and not _catch.is_empty():
-		Motion.puff_at(get_parent(), _actor_at(), Motion.ARREST_PUFF)
+	panel.slide = slide_at(t)
+	panel.queue_redraw()
+	_spot.queue_redraw()
+	if t >= OUT and not _catch.is_empty():
+		Motion.puff_at(get_parent(), IsoGrid.project(_catch["pos"]) - Vector2(0, WalkerView.LIFT + 5), Motion.ARREST_PUFF)  # in the world
 		_catch = {}
 	if t >= EASE_IN + HOLD + EASE_OUT:
-		active = false
-	queue_redraw()
+		_stop()
 
 func _start(a: Dictionary) -> void:
 	active = true
@@ -75,40 +84,116 @@ func _start(a: Dictionary) -> void:
 	t = 0.0
 	_catch = a
 	a["held"] = true  # Feedback leaves the puff to us
-	var spot := IsoGrid.project(a["pos"])
-	var g: int = a["guard"]
-	_focus = (spot + IsoGrid.project(sim.staff[g]["pos"])) * 0.5 if g >= 0 and g < sim.staff.size() else spot
-	_focus.y -= 14.0  # people stand up from the ground: centre on their middle, the prop above in view
-	_from_pos = cam.position
-	_from_zoom = cam.zoom
+	var screen := Rect2(Vector2.ZERO, Vector2(1280, 720))
+	if is_inside_tree():
+		screen = get_viewport().get_visible_rect()
+	var safe := Rect2(screen.position + SAFE.position, screen.size - SAFE.size)
+	panel.open(_screen_spot(), SIZE, safe, screen)
 
-func _actor_at() -> Vector2:
-	return IsoGrid.project(_catch["pos"]) - Vector2(0, WalkerView.LIFT + 5)
+func _stop() -> void:
+	active = false
+	panel.slide = 0.0
+	panel.queue_redraw()
+	_spot.queue_redraw()
 
-## A click while it runs: skip to the ease back, and nothing under the mouse gets it.
+## The catch on screen (the actor's middle), with the camera where the player has it.
+func _screen_spot() -> Vector2:
+	var w := IsoGrid.project(_catch["pos"]) - Vector2(0, WalkerView.LIFT + 6)
+	return get_viewport().get_canvas_transform() * w if is_inside_tree() else w
+
+## A click while it runs: skip to the slide out, and nothing under the mouse gets it. The wheel still zooms.
 func _input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
-	if active and mb and mb.pressed:
-		t = maxf(t, EASE_IN + HOLD)
+	if active and mb and mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		t = maxf(t, OUT - SLIDE)
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
 
-func _draw() -> void:
-	if not active or _catch.is_empty():
+## The beat at the spot: pops in over REACT, stays until the panel has landed, then fades.
+func _draw_reaction() -> void:
+	if not active or _catch.is_empty() or t > OUT:
 		return
-	var foot := IsoGrid.project(_catch["pos"]) - Vector2(0, WalkerView.LIFT)
-	var half := Vector2(4.5, 6.0)
-	draw_colored_polygon(Squircle.points(foot, Vector2(half.x, half.x * 0.5), 4.0, 16), Color(Palette.INK, 0.15))
-	var body := Squircle.points(foot - Vector2(0, half.y), half, 4.0, 20)
-	draw_colored_polygon(body, BODY)
+	var at := _screen_spot()
+	var pop := clampf(t / (REACT * 0.6), 0.0, 1.0)
+	var grow := 1.0 + 0.25 * sin(pop * PI)  # a little overshoot
+	var fade := clampf((OUT - SLIDE - t) / 0.3, 0.0, 1.0)
+	var kind := str(_catch.get("kind", ""))
+	if kind == "thief":  # bills flutter off the spot
+		for i in 4:
+			var dir := Vector2.from_angle(-PI * (0.2 + 0.2 * i))
+			var p := at + dir * (14.0 + 70.0 * (1.0 - pow(1.0 - clampf(t / 1.2, 0.0, 1.0), 2.0))) + Vector2(0, 10.0 * t * t)
+			_spot.draw_set_transform(p, sin(t * 6.0 + i * 1.7) * 0.6 + dir.angle(), Vector2.ONE * pop)
+			var bill := Squircle.points(Vector2.ZERO, Vector2(10, 6), 4.0, 16)
+			_spot.draw_colored_polygon(bill, Color(Palette.BUTTER, fade))
+			_spot.draw_colored_polygon(Squircle.points(Vector2.ZERO, Vector2(2.6, 2.6), 4.0, 12), Color(Palette.shade(Palette.BUTTER, 0.22), fade))
+			bill.append(bill[0])
+			_spot.draw_polyline(bill, Color(Palette.INK, 0.2 * fade), 1.0, true)
+	elif SHOUTS.has(kind):  # a bystander shouts: a bubble up and to the side, its tail on the spot
+		var text: String = SHOUTS[kind]
+		var f := Palette.FONT_BOLD
+		var size := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
+		var tip := at + Vector2(-10, -16)
+		_spot.draw_set_transform(tip, 0.0, Vector2.ONE * pop * grow)
+		var c := Vector2(-size.x * 0.5 - 10.0, -30.0)
+		var half := size * 0.5 + Vector2(12, 6)
+		_spot.draw_colored_polygon(PackedVector2Array([Vector2(-6, -24), Vector2.ZERO, Vector2(-18, -24)]), Color(Palette.CLOUD, fade))
+		var body := Squircle.points(c, half, 4.0, 32)
+		_spot.draw_colored_polygon(body, Color(Palette.CLOUD, fade))
+		body.append(body[0])
+		_spot.draw_polyline(body, Color(Palette.INK, 0.2 * fade), 1.5, true)
+		_spot.draw_string(f, c + Vector2(-size.x * 0.5, f.get_ascent(18) * 0.5 - 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Palette.INK, fade))
+	else:  # "!" pops over the action
+		_spot.draw_set_transform(at + Vector2(0, -26), 0.0, Vector2.ONE * pop * grow)
+		var mark := Color(Palette.shade(Palette.CORAL, 0.15), fade)
+		_spot.draw_colored_polygon(Squircle.points(Vector2(0, -12), Vector2(10, 12) * 1.25, 4.0, 24), Color(Palette.CLOUD, fade))
+		_spot.draw_colored_polygon(Squircle.points(Vector2(0, -15), Vector2(3.2, 7.5), 4.0, 16), mark)
+		_spot.draw_colored_polygon(Squircle.points(Vector2(0, -1), Vector2(3.2, 3.2), 4.0, 12), mark)
+	_spot.draw_set_transform(Vector2.ZERO)
+
+func _draw_closeup(ci: CanvasItem, inner: Rect2) -> void:
+	draw_closeup(ci, inner, str(_catch.get("kind", "")), t)
+
+## The panel's picture: the guard (left) has the actor (right) by the shoulder; the actor holds up its prop. Static so
+## tests/show_props.gd can draw all four.
+static func draw_closeup(ci: CanvasItem, inner: Rect2, kind: String, s: float) -> void:
+	var c := inner.get_center()
+	var half := inner.size * 0.5
+	ci.draw_colored_polygon(Squircle.points(c, half, 5.0, 48), Palette.SKY.lerp(Palette.CLOUD, 0.55))  # sky
+	ci.draw_colored_polygon(Squircle.points(c + Vector2(0, half.y * 0.62), Vector2(half.x, half.y * 0.38), 5.0, 48), Palette.GRASS)
+	ci.draw_colored_polygon(Squircle.points(c + Vector2(0, half.y * 0.44), Vector2(half.x * 0.86, 6.0), 4.0, 32), Palette.SAND)  # path
+	var floor := c.y + half.y * 0.48
+	var bob := sin(s * 5.0) * 1.5
+	var g := Vector2(c.x - half.x * 0.36, floor)
+	var a := Vector2(c.x + half.x * 0.16, floor)
+	_bean(ci, g, Vector2(30, 38), Palette.shade(GUARD, 0.3), GUARD, 1.0)
+	_bean(ci, a + Vector2(0, -bob * 0.5), Vector2(26, 32), ACTOR, Color(Palette.INK, 0.0), -1.0, true)
+	# the guard's hand on the actor's shoulder
+	ci.draw_colored_polygon(Squircle.points(a + Vector2(-20, -52), Vector2(8, 7), 4.0, 16), Palette.shade(GUARD, 0.3))
+	# the actor's arm up, holding the prop over its shoulder
+	ci.draw_line(a + Vector2(18, -40), a + Vector2(30, -68 + bob), Palette.shade(ACTOR, 0.12), 7.0, true)
+	draw_prop(ci, kind, a + Vector2(40, -84 + bob), 3.6)
+
+## A face-forward bean for the close-up: shadow, body, cap, two eyes looking `look` (−1 left, 1 right).
+static func _bean(ci: CanvasItem, foot: Vector2, half: Vector2, col: Color, cap: Color, look: float, caught := false) -> void:
+	ci.draw_colored_polygon(Squircle.points(foot, Vector2(half.x, half.x * 0.3), 4.0, 24), Color(Palette.INK, 0.12))
+	var mid := foot - Vector2(0, half.y)
+	var body := Squircle.points(mid, half, 4.0, 32)
+	ci.draw_colored_polygon(body, col)
+	ci.draw_colored_polygon(Squircle.points(mid + Vector2(half.x * 0.35, 2), half * Vector2(0.55, 0.9), 4.0, 24), Palette.shade(col, 0.08))
 	body.append(body[0])
-	draw_polyline(body, Color(Palette.INK, 0.3), 1.0, true)
-	var pop := minf(t / 0.35, 1.0)  # the prop pops up over the head
-	var bob := sin(t * 3.0) * 1.0
-	draw_prop(self, str(_catch.get("kind", "")), foot - Vector2(0, half.y * 2.0 + 12.0 + bob), PROP_SIZE * (1.0 - pow(1.0 - pop, 3.0)))
+	ci.draw_polyline(body, Color(Palette.INK, 0.3), 1.5, true)
+	if cap.a > 0.0:
+		ci.draw_colored_polygon(Squircle.points(foot - Vector2(0, half.y * 2.0 - 3.0), Vector2(half.x * 0.92, half.y * 0.32), 4.0, 24), cap)
+	var eyes := mid + Vector2(look * half.x * 0.25, -half.y * 0.25)
+	for dx: float in [-0.3, 0.3]:
+		ci.draw_colored_polygon(Squircle.points(eyes + Vector2(dx * half.x, 0), Vector2(2.6, 3.4), 4.0, 12), Palette.INK)
+	if caught:  # a small "o" of surprise
+		ci.draw_arc(eyes + Vector2(0, half.y * 0.42), 3.5, 0.0, TAU, 16, Palette.INK, 1.5, true)
+	else:  # a firm little line
+		ci.draw_line(eyes + Vector2(-5, half.y * 0.42), eyes + Vector2(5, half.y * 0.42), Palette.INK, 1.5, true)
 
 ## The crime's prop centred on `c`, about 10×`s` px: spray can (hooligan), money bag (thief), notepad (spy),
-## crumpled wrapper (litterbug). Anything else draws nothing.
+## candy wrapper (litterbug). Anything else draws nothing.
 static func draw_prop(ci: CanvasItem, kind: String, c: Vector2, s: float) -> void:
 	var line := Color(Palette.INK, 0.25)
 	match kind:
@@ -151,18 +236,20 @@ static func draw_prop(ci: CanvasItem, kind: String, c: Vector2, s: float) -> voi
 			ci.draw_set_transform(c, -0.7, Vector2.ONE * s)
 			ci.draw_colored_polygon(Squircle.points(Vector2(2.0, 3.6), Vector2(3.6, 0.7), 4.0, 16), Palette.BUTTER)
 			ci.draw_colored_polygon(PackedVector2Array([Vector2(5.4, 3.0), Vector2(5.4, 4.2), Vector2(6.8, 3.6)]), Palette.CLAY)
-		"litterbug":  # a crumpled wrapper: a lumpy ball with creases and a twisted end
-			ci.draw_set_transform(c, 0.3, Vector2.ONE * s)
-			var ball := PackedVector2Array()
-			for i in 14:
-				var a := i * TAU / 14.0
-				var r := 4.2 + (0.8 if i % 3 == 0 else -0.3 if i % 2 == 0 else 0.3)
-				ball.append(Vector2(cos(a), sin(a)) * Vector2(r, r * 0.9))
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(3.4, -0.6), Vector2(6.6, -2.4), Vector2(6.2, 1.8), Vector2(3.4, 0.8)]), Palette.shade(Palette.BUTTER, 0.12))
-			ci.draw_colored_polygon(ball, Palette.BUTTER)
-			ci.draw_colored_polygon(PackedVector2Array([Vector2(-3.8, 0.2), Vector2(-1.0, 1.0), Vector2(1.6, 3.6), Vector2(-1.4, 3.8)]), Palette.CORAL)
-			ball.append(ball[0])
-			ci.draw_polyline(ball, line, 0.5, true)
-			ci.draw_polyline(PackedVector2Array([Vector2(-2.4, -2.2), Vector2(-0.4, -0.6), Vector2(1.8, -2.4)]), Palette.shade(Palette.BUTTER, 0.22), 0.5, true)
-			ci.draw_polyline(PackedVector2Array([Vector2(0.4, 0.4), Vector2(2.2, 1.4)]), Palette.shade(Palette.BUTTER, 0.22), 0.5, true)
+		"litterbug":  # a candy wrapper: a striped middle with a twisted, fanned end on each side
+			ci.draw_set_transform(c, -0.25, Vector2.ONE * s)
+			var wrap := Palette.CORAL
+			for sx: float in [-1.0, 1.0]:
+				var fan := PackedVector2Array([Vector2(3.0 * sx, -0.7), Vector2(7.0 * sx, -3.4), Vector2(7.6 * sx, -1.2),
+					Vector2(6.6 * sx, 0.4), Vector2(7.4 * sx, 2.6), Vector2(3.0 * sx, 0.7)])
+				ci.draw_colored_polygon(fan, Palette.shade(wrap, 0.12))
+				fan.append(fan[0])
+				ci.draw_polyline(fan, line, 0.4, true)
+				ci.draw_colored_polygon(Squircle.points(Vector2(3.2 * sx, 0), Vector2(0.8, 1.1), 4.0, 12), Palette.shade(wrap, 0.22))  # twist
+			var mid := Squircle.points(Vector2.ZERO, Vector2(3.4, 2.8), 3.0, 28)
+			ci.draw_colored_polygon(mid, wrap)
+			for x: float in [-1.4, 0.4, 2.2]:
+				ci.draw_line(Vector2(x - 0.6, -2.4), Vector2(x + 0.6, 2.4), Palette.CLOUD, 0.7, true)
+			mid.append(mid[0])
+			ci.draw_polyline(mid, line, 0.4, true)
 	ci.draw_set_transform(Vector2.ZERO)
