@@ -392,6 +392,8 @@ func _apply(m: Dictionary) -> void:
 			sim.money += m["owed"] - last["owed"]
 		got[m["from"]] = {"seq": m["seq"], "owed": m["owed"]}
 		visit_ledger = m["inside"]
+		if sim and m["inside"].get("got_away", false) == true:  # also when it got away after we left: on next connect
+			sim.tree.got_away = true
 		stolen.emit(m["blueprints"])
 	elif m.get("t") == "map":
 		var d: Dictionary = m["map"]

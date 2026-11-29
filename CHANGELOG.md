@@ -10,6 +10,7 @@ and the game shows the latest entry in its "What's new" card.
 - **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
   The park stays closed (no guests, no groups from friends) until you open the gate.
   Existing parks are not affected.
+- A thief you sent to a friend's park that gets away after you leave still counts for your park tree; you hear about it on your next visit.
 ### Added
 - **A caretaker and six goals for a new park:** a small card under the park name shows the next step and its reward
   (repair the gate, fill the path, build a snack stand, open the gate, plant a tree, choose your direction). The
