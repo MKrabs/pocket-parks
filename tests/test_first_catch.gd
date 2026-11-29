@@ -29,27 +29,52 @@ func _init() -> void:
 		"the panel is out before the park speeds up")
 	ok(FirstCatch.REACT + FirstCatch.SLIDE + FirstCatch.PANEL <= FirstCatch.OUT, "panel holds its full time")
 
-	# placement: beside the spot on the empty side, enters from that side, inside the safe area, never over the spot
+	# placement: against the edge of the side with more room, enters from there, inside the safe area, clear of the spot
 	var safe := Rect2(24, 96, 1232, 474)
 	var size := Vector2(300, 200)
 	var p := InsetPanel.place(Vector2(300, 360), size, safe)
-	ok(p["from"] == Vector2.RIGHT and p["rect"].position.x >= 300.0, "catch on the left → panel on the right, from the right")
+	ok(p["from"] == Vector2.RIGHT and p["rect"].end.x == safe.end.x, "catch on the left → panel at the right edge, from the right")
 	p = InsetPanel.place(Vector2(1000, 360), size, safe)
-	ok(p["from"] == Vector2.LEFT and p["rect"].end.x <= 1000.0, "catch on the right → panel on the left, from the left")
+	ok(p["from"] == Vector2.LEFT and p["rect"].position.x == safe.position.x, "catch on the right → panel at the left edge")
+	p = InsetPanel.place(Vector2(735, 358), size, safe)  # the owner's demo: a thief just right of the middle
+	ok(p["from"] == Vector2.LEFT and p["rect"].end.x <= 400.0, "a catch just right of the middle → at the left edge, not beside it")
+	p = InsetPanel.place(Vector2(400, 300), size, safe)
+	ok(is_equal_approx(p["rect"].get_center().y, 300.0), "level with the spot when there's room")
 	p = InsetPanel.place(Vector2(1260, 110), size, safe)
 	ok(p["from"] == Vector2.LEFT and safe.encloses(p["rect"]), "near the top-right corner: on the left, kept on screen")
 	p = InsetPanel.place(Vector2(30, 700), size, safe)
 	ok(p["from"] == Vector2.RIGHT and safe.encloses(p["rect"]), "near the bottom-left: on the right, kept on screen")
-	var small := Rect2(0, 0, 400, 600)  # too narrow to sit beside: goes above or below
+	var small := Rect2(0, 0, 400, 600)  # too narrow to sit beside: goes to the far top or bottom edge
 	p = InsetPanel.place(Vector2(200, 150), size, small)
-	ok(p["from"] == Vector2.DOWN and p["rect"].position.y > 150.0, "no room beside → below, from the bottom")
+	ok(p["from"] == Vector2.DOWN and p["rect"].end.y == 600.0, "no room beside → bottom edge, from the bottom")
 	var never_over := true
-	for x in range(0, 1281, 80):
-		for y in range(0, 721, 60):
-			var t := Vector2(x, y)
-			var r: Rect2 = InsetPanel.place(t, size, safe)["rect"]
-			never_over = never_over and not r.has_point(t) and safe.encloses(r)
-	ok(never_over, "never over the catch, always inside the safe area")
+	for sz: Vector2 in [Vector2(1232, 474), Vector2(1500, 600), Vector2(900, 560)]:  # other window sizes
+		var sa := Rect2(Vector2(24, 96), sz)
+		for x in range(0, int(sz.x) + 49, 40):
+			for y in range(96, int(sz.y) + 97, 30):
+				var t := Vector2(x, y)
+				var r: Rect2 = InsetPanel.place(t, size, sa)["rect"]
+				never_over = never_over and not r.grow(InsetPanel.CLEAR * 0.5).has_point(t) and sa.encloses(r)
+	ok(never_over, "never over the catch, always inside the safe area, at several screen sizes")
+
+	# the frame: random per seed, a trapezoid/parallelogram (4) or an irregular 6–12-gon, simple, inside its box
+	var kinds := {}
+	var shapes_ok := true
+	for seed in 60:
+		var sh := InsetPanel.comic_shape(size, seed)
+		kinds[sh.size()] = true
+		var box := Rect2(Vector2.ZERO, size).grow(0.5)
+		var inside := sh.size() == 4 or (sh.size() >= 6 and sh.size() <= 12)
+		for q in sh:
+			inside = inside and box.has_point(q)
+		var area := 0.0
+		for i in sh.size():
+			area += sh[i].cross(sh[(i + 1) % sh.size()])
+		shapes_ok = shapes_ok and inside and absf(area) * 0.5 > size.x * size.y * 0.75 \
+			and Geometry2D.triangulate_polygon(sh).size() > 0 and Geometry2D.is_point_in_polygon(size * 0.5, sh)
+	ok(shapes_ok, "every frame is a simple 4- or 6–12-sided polygon covering most of its box")
+	ok(kinds.has(4) and kinds.size() >= 4, "seeds give different shapes")
+	ok(InsetPanel.comic_shape(size, 7) == InsetPanel.comic_shape(size, 7), "same seed, same shape")
 
 	# fires on the first real catch, once; the player's speed is never touched, only multiplied
 	var m := ParkMap.new()

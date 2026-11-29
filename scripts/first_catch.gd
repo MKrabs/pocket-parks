@@ -1,8 +1,9 @@
 class_name FirstCatch
 extends CanvasLayer
 # The first catch in your park, as a comic cut-in (docs/design/game.md → The park tree, First catch). The camera stays;
-# the whole park eases down to SLOW×. A short reaction at the spot, then an InsetPanel slides in beside it with a
-# close-up of the guard and the actor holding its crime's prop, holds, slides out, and the park speeds up again.
+# the whole park eases down to SLOW×. A short reaction at the spot, then a comic InsetPanel slides in from the screen
+# edge away from it with a close-up of the guard and the actor holding its crime's prop, holds, slides out, and the
+# park speeds up again.
 # Once per park (sim.first_caught, saved). A click skips to the slide out and does nothing else; the wheel doesn't.
 
 const SLOW := 0.1      # game speed at the bottom of the curve (× the player's own speed, which is never touched)
@@ -88,7 +89,7 @@ func _start(a: Dictionary) -> void:
 	if is_inside_tree():
 		screen = get_viewport().get_visible_rect()
 	var safe := Rect2(screen.position + SAFE.position, screen.size - SAFE.size)
-	panel.open(_screen_spot(), SIZE, safe, screen)
+	panel.open(_screen_spot(), SIZE, safe, screen, randi())
 
 func _stop() -> void:
 	active = false
@@ -150,17 +151,24 @@ func _draw_reaction() -> void:
 		_spot.draw_colored_polygon(Squircle.points(Vector2(0, -1), Vector2(3.2, 3.2), 4.0, 12), mark)
 	_spot.draw_set_transform(Vector2.ZERO)
 
-func _draw_closeup(ci: CanvasItem, inner: Rect2) -> void:
+func _draw_closeup(ci: CanvasItem, inner: PackedVector2Array) -> void:
 	draw_closeup(ci, inner, str(_catch.get("kind", "")), t)
 
 ## The panel's picture: the guard (left) has the actor (right) by the shoulder; the actor holds up its prop. Static so
 ## tests/show_props.gd can draw all four.
-static func draw_closeup(ci: CanvasItem, inner: Rect2, kind: String, s: float) -> void:
-	var c := inner.get_center()
-	var half := inner.size * 0.5
-	ci.draw_colored_polygon(Squircle.points(c, half, 5.0, 48), Palette.SKY.lerp(Palette.CLOUD, 0.55))  # sky
-	ci.draw_colored_polygon(Squircle.points(c + Vector2(0, half.y * 0.62), Vector2(half.x, half.y * 0.38), 5.0, 48), Palette.GRASS)
-	ci.draw_colored_polygon(Squircle.points(c + Vector2(0, half.y * 0.44), Vector2(half.x * 0.86, 6.0), 4.0, 32), Palette.SAND)  # path
+static func draw_closeup(ci: CanvasItem, shape: PackedVector2Array, kind: String, s: float) -> void:
+	var box := Rect2(shape[0], Vector2.ZERO)
+	for p in shape:
+		box = box.expand(p)
+	var c := box.get_center()
+	var half := box.size * 0.5
+	ci.draw_colored_polygon(shape, Palette.SKY.lerp(Palette.CLOUD, 0.55))  # sky
+	for band: Array in [[0.24, 2.0, Palette.GRASS], [0.38, 0.5, Palette.SAND]]:  # the ground, and a path across it
+		var y0: float = c.y + half.y * band[0]
+		var strip := PackedVector2Array([Vector2(box.position.x - 1, y0), Vector2(box.end.x + 1, y0),
+			Vector2(box.end.x + 1, y0 + half.y * band[1] * 0.5), Vector2(box.position.x - 1, y0 + half.y * band[1] * 0.5)])
+		for part in Geometry2D.intersect_polygons(shape, strip):
+			ci.draw_colored_polygon(part, band[2])
 	var floor := c.y + half.y * 0.48
 	var bob := sin(s * 5.0) * 1.5
 	var g := Vector2(c.x - half.x * 0.36, floor)

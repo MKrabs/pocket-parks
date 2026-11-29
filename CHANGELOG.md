@@ -12,7 +12,7 @@ and the game shows the latest entry in its "What's new" card.
   Existing parks are not affected.
 ### Added
 - **Your first catch plays like a comic:** the park slows down, someone shouts (or a "!" pops, or the stolen bills fly),
-  then a little framed close-up slides in beside the spot: the guard and the troublemaker holding up what they did it
+  then a comic panel (a new odd shape each time) slides in from the screen edge away from the spot: the guard and the troublemaker holding up what they did it
   with (spray can, money bag, notepad or candy wrapper). Then everything speeds up again. It happens once per park; a
   click skips it.
 - **A caretaker and six goals for a new park:** a small card under the park name shows the next step and its reward
