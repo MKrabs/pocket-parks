@@ -10,7 +10,8 @@ and the game shows the latest entry in its "What's new" card.
 - **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
   The park stays closed (no guests, no groups from friends) until you open the gate.
   Existing parks are not affected.
-- A thief you sent to a friend's park that gets away after you leave still counts for your park tree; you hear about it on your next visit.
+- When a thief you sent gets away from a friend's park (even after you left), a picture tells you once you're back
+  home: "Your thief got away from …'s park!". It counts for your park tree once you close it.
 ### Added
 - **Your first catch plays as a slow-motion scene:** as a guard closes in, the park slows and the camera zooms in on
   the chase. At the catch everything freezes mid-shout (or mid-"!", or with the stolen bills in the air). The rest of

@@ -33,6 +33,7 @@ var debug_visit := false  # tests/show_visit.gd: start inside a visit with a few
 var pins := PinView.new()
 var fx := Feedback.new()
 var first := FirstCatch.new()  # the first catch in your park: a guided slow-motion scene
+var got_away := GotAwayNotice.new()  # back home: "your thief got away"; closing it counts for the park tree
 var charm := CharmView.new()
 var toasts := CrimeToasts.new()
 var cam := IsoCamera.new()
@@ -257,6 +258,10 @@ func _ready() -> void:
 	toasts.clicked.connect(func(o: Vector2i) -> void: cam.position = IsoGrid.to_screen(o))
 	add_child(toasts)
 	add_child(chat)
+	got_away.closed.connect(func() -> void:
+		sim.tree.seen_escape()
+		save())
+	add_child(got_away)
 
 	# centre of the board top, nudged down by half the slab depth, sized to sit between the two bars
 	cam.position = IsoGrid.project(Vector2(IsoGrid.SIZE) / 2.0 - Vector2(0.5, 0.5)) + Vector2(0, GridView.SLAB / 2)
@@ -344,6 +349,8 @@ func _process(delta: float) -> void:
 	else:
 		_hover(get_global_mouse_position(), get_viewport().get_mouse_position())
 		_tick_goals(delta)
+		if sim.tree.got_away_pending != "" and not got_away.is_open() and first.phase == "" and not transition.visible:
+			got_away.open(sim.tree.got_away_pending)
 	var me := my_avatar()
 	if me.is_empty() or not follow or transition.visible or first.phase != "":
 		_chasing = false
@@ -455,7 +462,8 @@ func step_world() -> void:
 		_collect(v)
 		_learn(vs.blueprints.get(Visit.ME, []) + vs.blueprints.get(net.player, []))
 		var t := vs.sent_by(Visit.ME)
-		sim.tree.got_away = sim.tree.got_away or t["got_away"]
+		if t["got_away"]:
+			sim.tree.escaped(v["offer"]["name"])
 		if not (visiting and not live and v == visits[0]) and t["guests"] + t["hidden"] + t["wanted"] == 0:
 			visits.erase(v)  # left behind and nobody of ours is inside any more
 

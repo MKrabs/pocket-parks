@@ -146,7 +146,7 @@ func _init() -> void:
 	m.money = 1 << 30
 	m.place("zoo_gate", Vector2i(4, 11))
 	sim = ParkSim.new(m, 1)
-	sim.tree.got_away = true
+	sim.tree.got_away_pending = "Hana"  # a notice not yet seen survives the save too
 	sim.tree.caught = true
 	sim.tree.good_day = true
 	sim.tree.opened = true
