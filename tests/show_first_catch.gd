@@ -1,14 +1,19 @@
 extends SceneTree
-# The first catch, repeatable: first_caught is reset and a catch fires next to a guard every CYCLE s, cycling the four
-# crime kinds (hooligan, thief, spy, litterbug). The first fires at 4.7 s.
-# ./gd shot shots/CATCH1.png 7 res://tests/show_first_catch.gd   (mid-panel, hooligan)
+# The first catch, repeatable: every CYCLE s first_caught is reset, the camera eases in on a guard closing in, then the
+# catch lands next to it, cycling the four crime kinds (hooligan, thief, spy, litterbug). The bubbles click themselves
+# on every CLICK s, so it loops on its own. The first approach starts at 1 s, its catch at 2.2 s.
+# ./gd shot shots/CATCH1.png 5 res://tests/show_first_catch.gd   (frozen: picture and first bubble, hooligan)
 # ./gd demo res://tests/show_first_catch.gd                      (watch it loop)
 
-const CYCLE := 8.0
+const CYCLE := 12.0
+const NEAR := 1.2  # s from the approach to the catch
+const CLICK := 2.0
 const KINDS := ["hooligan", "thief", "spy", "litterbug"]
 var main: Node2D
 var _t := 0.0
-var _next := 4.7  # whole-second shots land 0.3 s in (the reaction) or 2.3 s in (the panel)
+var _next := 1.0
+var _catch_at := INF
+var _click := 0.0
 var _n := 0
 
 func _initialize() -> void:
@@ -18,14 +23,42 @@ func _initialize() -> void:
 
 func _process(delta: float) -> bool:
 	_t += delta
-	if _t < _next:
-		return false
-	_next += CYCLE
+	var first: FirstCatch = main.first
 	var sim: ParkSim = main.sim
-	sim.first_caught = false
-	var g := _n % 2 if sim.staff.size() > 1 else (0 if not sim.staff.is_empty() else -1)
-	var cell: Vector2 = sim.staff[g]["pos"] + Vector2(1, 0) if g >= 0 else Vector2(8 + _n % 3 * 4, 8)
-	sim.arrests.append({"tick": sim.tick, "pos": cell, "guard": g, "amount": 30, "wrongful": false,
-		"kind": KINDS[_n % KINDS.size()]})
-	_n += 1
+	if first.waiting():
+		_click += delta
+		if _click >= CLICK:
+			_click = 0.0
+			first.advance()
+	if _guard() < 0:
+		sim.money += 200
+		sim.hire("guard")  # the start park has none: a guard makes it a catch, not an accusation
+	if _t >= _next and first.phase == "":
+		_next = _t + CYCLE
+		sim.first_caught = false
+		first.expect(-1, _guard(), _cell())
+		_catch_at = _t + NEAR
+	if _t >= _catch_at:
+		_catch_at = INF
+		var cell := _cell()
+		var near := Vector2i(-1, -1)
+		for o: Vector2i in main.zoo.map.buildings:
+			if "path" in str(main.zoo.map.buildings[o]):
+				continue
+			if near.x < 0 or Vector2(o).distance_to(cell) < Vector2(near).distance_to(cell):
+				near = o
+		sim.arrests.append({"tick": sim.tick, "pos": cell, "guard": _guard(), "amount": 30, "wrongful": false,
+			"kind": KINDS[_n % KINDS.size()], "origin": near})
+		_n += 1
 	return false
+
+func _guard() -> int:
+	var sim: ParkSim = main.sim
+	for i in sim.staff.size():
+		if sim.staff[i]["kind"] == "guard":
+			return i
+	return -1
+
+func _cell() -> Vector2:
+	var g := _guard()
+	return main.sim.staff[g]["pos"] + Vector2(1, 0) if g >= 0 else Vector2(8 + _n % 3 * 4, 8)

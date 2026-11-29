@@ -101,7 +101,7 @@ var charged: Dictionary = {}        # sender -> send prices it paid through send
 var sender_levels: Dictionary = {}  # sender -> its park level, as told in hello and each send
 var cash_events: Array = []         # guest payments: {tick, origin (gate or shop), amount}; for the money floats
 var strolls: Array = []             # stroll verdicts on arrival: {tick, pos, stroll}; for the ♥ / ~ marks
-var arrests: Array = []             # {tick, pos (cell), guard (staff index, -1 = accused), amount, wrongful, kind (caught only)}
+var arrests: Array = []             # {tick, pos (cell), guard (staff index, -1 = accused), amount, wrongful, kind + origin (caught only)}
 var _gate: Array = []               # [kind, sender] waiting to enter
 var jobs: Array[Dictionary] = []     # sites: {origin, id, level (being built), left, total (work ticks), paid, builder ("" = waiting)}
 var builders: Array[Dictionary] = [] # one per finished shed: {name, shed (origin), pos (fractional cell), state: home|walk|work}
@@ -829,7 +829,8 @@ func _wrongful(g: Dictionary) -> Dictionary:
 func _arrest(g: Dictionary, guard := -1) -> Dictionary:
 	var fine: int = BASE_FINE[g["kind"]] * g["crimes"]
 	money += fine + g["loot"]
-	arrests.append({"tick": tick, "pos": g["pos"], "guard": guard, "amount": fine + g["loot"], "wrongful": false, "kind": g["kind"]})
+	arrests.append({"tick": tick, "pos": g["pos"], "guard": guard, "amount": fine + g["loot"], "wrongful": false, "kind": g["kind"],
+		"origin": g["event"].get("origin")})
 	if g["sender"] != "":
 		ledger[g["sender"]] = ledger.get(g["sender"], 0) - fine
 		fined[g["sender"]] = fined.get(g["sender"], 0) + fine

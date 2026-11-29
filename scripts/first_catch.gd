@@ -1,167 +1,322 @@
 class_name FirstCatch
 extends CanvasLayer
-# The first catch in your park, as a comic cut-in (docs/design/game.md → The park tree, First catch). The camera stays;
-# the whole park eases down to SLOW×. A short reaction at the spot, then a comic InsetPanel slides in from the screen
-# edge away from it with a close-up of the guard and the actor holding its crime's prop, holds, slides out, and the
-# park speeds up again.
-# Once per park (sim.first_caught, saved). A click skips to the slide out and does nothing else; the wheel doesn't.
+# The first catch in your park as a guided slow-motion scene (docs/design/game.md → First catch, second pass).
+# near:  a guard is closing in on a wanted actor (within NEAR_TILES): the park eases down to NEAR× and the camera
+#        zooms and pans so the action sits centred in its own half of the screen (an accusation skips this).
+# catch: the arrest lands. The park slows to a freeze while the reaction (Effect) plays to its peak and holds; the
+#        rest of the park fades towards grey (FocusView) except the guard, the actor and the building; the picture
+#        (InsetPanel: the guard and the actor holding its crime's prop) slides into the other half; a bubble says what
+#        happened. Clicks step through the bubbles (Steps); the wheel never does.
+# out:   after the last click everything animates out, then speed and camera ease back to what the player had.
+# Once per park (sim.first_caught, saved). Wrongful arrests don't count. Hidden while visiting: one under way ends.
 
-const SLOW := 0.1      # game speed at the bottom of the curve (× the player's own speed, which is never touched)
-const EASE_IN := 1.0   # s real time, down to SLOW
-const REACT := 0.5     # s: the reaction at the spot, before the panel comes in
-const SLIDE := 0.3     # s: the panel sliding in, and out again
-const PANEL := 2.0     # s the panel holds
-const OUT := REACT + SLIDE + PANEL + SLIDE  # the panel is gone; the actor puffs; the park eases back
-const HOLD := OUT - EASE_IN                 # s real time at SLOW
-const EASE_OUT := 1.0  # s real time, back to 1×
-const SIZE := Vector2(300, 200)  # panel px
-const SAFE := Rect2(24, 96, 48, 150)  # screen inset kept clear for the HUD: left, top, right+left, bottom+top
-## Reaction per crime kind: hooligan and litterbug get a bystander's shout, a thief's bills fly off, a spy gets a "!".
-const SHOUTS := {"hooligan": "Hey!", "litterbug": "Bin it!"}
+const NEAR := 0.35      # game speed while the guard closes in (× the player's own speed, which is never touched)
+const NEAR_TILES := 3.0 # a guard this close to a wanted actor starts it
+const NEAR_MAX := 5.0   # s real time: no catch by then (it got away) → ease back
+const EASE_IN := 1.0    # s: down to NEAR, camera in
+const REACT := 0.5      # s: the reaction plays to its peak while the park freezes
+const SLIDE := 0.3      # s: the picture slides in
+const TALK := REACT + SLIDE  # the first bubble pops; clicks advance from here
+const OUT := 0.4        # s: everything animates out
+const EASE_OUT := 1.0   # s: then speed and camera back
+const ZOOM := 1.8
+const SAFE := Rect2(24, 96, 48, 246)  # screen inset kept clear for the HUD: left, top, then right+left, bottom (150)+top
 const GUARD := Palette.SKY
 const ACTOR := Palette.BUTTER
+const HEADLINES := {"hooligan": "Graffiti on the %s!", "thief": "The %s was robbed!",
+	"litterbug": "Litter all over the %s!", "spy": "A spy was snooping on the %s!"}
+const GUARD_LINE := "Guards catch anyone they see up to no good. The fine is yours, and stolen money comes back."
+const ACCUSE_LINE := "You can accuse anyone you suspect. Accuse an innocent guest, though, and you pay."
+const SENT_LINE := "Troublemakers are sent by other parks and hide among your guests. More guards, fewer surprises."
 
 var sim: ParkSim
-var active := false
-var t := 0.0  # s real time since it started
+var map: ParkMap   # building names for the bubble, footprints for the colour focus
+var cam: Camera2D  # null in tests: nothing moves
+var phase := ""    # "" | near | catch | out
+var t := 0.0       # s real time in this phase
+var steps := Steps.new()
 var panel := InsetPanel.new()
-var _seen := 0  # sim.arrests already looked at
-var _catch: Dictionary = {}
-var _spot := Node2D.new()  # draws the reaction, in screen px
+var _from_speed := 1.0  # speed and camera weight when this phase began
+var _from_cam := 0.0
+var _home := {}         # the player's camera: pos, zoom
+var _right := false     # the action is in the right half
+var _near := {}         # {id (guest, -1 = none), guard}
+var _catch := {}
+var _seen := 0          # sim.arrests already looked at
+var _focus := FocusView.new()
+var _spot := Node2D.new()  # the stand-in actor and the reaction, in screen px
+var _talk := Node2D.new()  # the bubble, over the panel
 
-## Game speed factor `s` s into the moment: 1 → SLOW over EASE_IN, SLOW for HOLD, SLOW → 1 over EASE_OUT. Pure.
-static func scale_at(s: float) -> float:
-	if s < EASE_IN:
-		return lerpf(1.0, SLOW, smoothstep(0.0, EASE_IN, s))
-	if s < EASE_IN + HOLD:
-		return SLOW
-	return lerpf(SLOW, 1.0, smoothstep(EASE_IN + HOLD, EASE_IN + HOLD + EASE_OUT, s))
+## lerp from → to while `s` goes start → start + dur, smoothly. Pure.
+static func glide(from: float, to: float, s: float, dur: float, start := 0.0) -> float:
+	return lerpf(from, to, smoothstep(start, start + dur, s))
 
-## How far the panel is in (0 = off screen, 1 = in place) `s` s into the moment. Pure.
-static func slide_at(s: float) -> float:
-	return clampf(minf((s - REACT) / SLIDE, (OUT - s) / SLIDE), 0.0, 1.0)
+## Game speed factor `s` s into `phase`, which began at `from`. Pure.
+static func speed_at(ph: String, s: float, from := 1.0) -> float:
+	match ph:
+		"near": return glide(1.0, NEAR, s, EASE_IN)
+		"catch": return glide(from, 0.0, s, REACT)
+		"out": return glide(from, 1.0, s, EASE_OUT, OUT)
+	return 1.0
+
+## How far the camera is from the player's (0) to the framed action (1) `s` s into `phase`. Pure.
+static func cam_at(ph: String, s: float, from := 0.0) -> float:
+	match ph:
+		"near": return glide(0.0, 1.0, s, EASE_IN)
+		"catch": return glide(from, 1.0, s, EASE_IN)
+		"out": return glide(from, 0.0, s, EASE_OUT, OUT)
+	return 0.0
+
+## Camera position that puts world point `w` at `at` on a `view`-sized screen at `zoom`. Pure.
+static func frame(w: Vector2, at: Vector2, view: Vector2, zoom: float) -> Vector2:
+	return w - (at - view * 0.5) / zoom
+
+## The bubble's first line. Pure.
+static func headline(kind: String, place: String) -> String:
+	return HEADLINES.get(kind, "Trouble at the %s!") % place
 
 ## The factor main multiplies the game speed by right now.
 func scale() -> float:
-	return scale_at(t) if active else 1.0
+	return speed_at(phase, t, _from_speed)
 
 func _ready() -> void:
 	layer = 30  # over the HUD, under the goal card and dialogs
-	add_child(_spot)
-	_spot.draw.connect(_draw_reaction)
+	for n: Node in [_focus, _spot, panel, _talk]:
+		add_child(n)
+	_spot.draw.connect(_draw_spot)
+	_talk.draw.connect(_draw_talk)
 	panel.content = _draw_closeup
-	add_child(panel)
 
 func _process(delta: float) -> void:
 	step(delta)
 
-## Look for the first real catch (once per park), then run the moment `delta` s of real time on.
+## Look for the first real catch (once per park), then run the scene `delta` s of real time on.
 func step(delta: float) -> void:
 	if not visible:  # main hides it while away visiting: catches at home don't play, and one under way just ends
 		_seen = sim.arrests.size()
-		_stop()
+		if phase != "":
+			_end()
 		return
-	if not active and not sim.first_caught:
+	if phase in ["", "near"] and not sim.first_caught:
 		for a: Dictionary in sim.arrests.slice(_seen):
 			if not a["wrongful"]:
-				_start(a)
+				_start_catch(a)
 				break
 	_seen = sim.arrests.size()
-	if not active:
+	if phase == "" and not sim.first_caught:
+		_look_near()
+	if phase == "":
 		return
 	t += delta
-	panel.slide = slide_at(t)
+	if phase == "near" and (t > NEAR_MAX or _near_gone()):
+		_enter("out")
+	if phase == "out" and t >= OUT and not _catch.is_empty():
+		Motion.puff_at(get_parent(), _actor_world(), Motion.ARREST_PUFF)  # in the world
+		_catch = {}
+	if phase == "out" and t >= OUT + EASE_OUT:
+		_end()
+		return
+	_apply_cam()
+	var gone := clampf(t / OUT, 0.0, 1.0) if phase == "out" else 0.0
+	panel.slide = 0.0 if phase == "near" else (1.0 - gone if phase == "out" else clampf((t - REACT) / SLIDE, 0.0, 1.0))
+	_focus.amount = 0.0 if phase == "near" else (1.0 - gone if phase == "out" else smoothstep(0.0, REACT, t))
+	_focus.spots = _focus_spots() if _focus.amount > 0.0 else []
 	panel.queue_redraw()
 	_spot.queue_redraw()
-	if t >= OUT and not _catch.is_empty():
-		Motion.puff_at(get_parent(), IsoGrid.project(_catch["pos"]) - Vector2(0, WalkerView.LIFT + 5), Motion.ARREST_PUFF)  # in the world
-		_catch = {}
-	if t >= EASE_IN + HOLD + EASE_OUT:
-		_stop()
+	_talk.queue_redraw()
 
-func _start(a: Dictionary) -> void:
-	active = true
+## A guard closing in on a wanted actor: start easing in on them.
+func _look_near() -> void:
+	for g: Dictionary in sim.guests:
+		if not g["wanted"]:
+			continue
+		for i in sim.staff.size():
+			var s: Dictionary = sim.staff[i]
+			if s["kind"] == "guard" and s["pos"].distance_to(g["pos"]) <= NEAR_TILES:
+				expect(g["id"], i)
+				return
+
+## Start the approach on guest `id` (−1: none, it just times out) and guard `guard`. Also used by the demo.
+func expect(id: int, guard: int, at := Vector2.ZERO) -> void:
+	_near = {"id": id, "guard": guard, "pos": at}
+	_begin()
+	_enter("near")
+
+func _near_gone() -> bool:
+	return _near["id"] >= 0 and sim.guests.all(func(g: Dictionary) -> bool: return g["id"] != _near["id"])
+
+func _start_catch(a: Dictionary) -> void:
 	sim.first_caught = true
-	t = 0.0
-	_catch = a
 	a["held"] = true  # Feedback leaves the puff to us
+	_catch = a
+	if phase == "":
+		_begin()
+	_enter("catch")
 	var screen := Rect2(Vector2.ZERO, Vector2(1280, 720))
 	if is_inside_tree():
 		screen = get_viewport().get_visible_rect()
-	var safe := Rect2(screen.position + SAFE.position, screen.size - SAFE.size)
-	panel.open(_screen_spot(), SIZE, safe, screen, randi())
+	var p := InsetPanel.place(_right, _safe(screen))
+	panel.open(p["rect"], p["from"], screen, randi())
+	var origin: Variant = a.get("origin")
+	var lines: Array[String] = [headline(str(a.get("kind", "")), _place_name(origin)) + "\n" +
+		("Your guard caught the %s: +$%d." if a["guard"] >= 0 else "You caught the %s: +$%d.") % [a.get("kind", "troublemaker"), a["amount"]],
+		GUARD_LINE if a["guard"] >= 0 else ACCUSE_LINE, SENT_LINE]
+	steps = Steps.new(lines)
 
-func _stop() -> void:
-	active = false
+## Remember the player's camera and pick the half the action sits in.
+func _begin() -> void:
+	var view := Vector2(1280, 720)
+	if cam:
+		_home = {"pos": cam.position, "zoom": cam.zoom}
+		cam.set_process(false)  # no keys, wheel or drag while we hold the camera
+		cam.set_process_unhandled_input(false)
+	if is_inside_tree():
+		view = get_viewport().get_visible_rect().size
+	_right = _screen(_action_world()).x > view.x * 0.5
+
+func _enter(p: String) -> void:
+	_from_speed = scale()
+	_from_cam = cam_at(phase, t, _from_cam)
+	phase = p
+	t = 0.0
+
+func _end() -> void:
+	phase = ""
+	_catch = {}
+	_focus.amount = 0.0
 	panel.slide = 0.0
+	if cam:
+		cam.set_process(true)
+		cam.set_process_unhandled_input(true)
 	panel.queue_redraw()
 	_spot.queue_redraw()
+	_talk.queue_redraw()
 
-## The catch on screen (the actor's middle), with the camera where the player has it.
-func _screen_spot() -> Vector2:
-	var w := IsoGrid.project(_catch["pos"]) - Vector2(0, WalkerView.LIFT + 6)
+func _safe(screen: Rect2) -> Rect2:
+	return Rect2(screen.position + SAFE.position, screen.size - SAFE.size)
+
+func _apply_cam() -> void:
+	if not cam or _home.is_empty() or not is_inside_tree():
+		return
+	var w := cam_at(phase, t, _from_cam)
+	var screen := get_viewport().get_visible_rect()
+	var safe := _safe(screen)
+	var at := Vector2(safe.position.x + safe.size.x * (0.75 if _right else 0.25), safe.get_center().y)
+	var target := frame(_action_world(), at, screen.size, ZOOM)
+	cam.position = _home["pos"].lerp(target, w)
+	cam.zoom = _home["zoom"].lerp(Vector2.ONE * ZOOM, w)
+
+## Where the camera frames: between the guard and the actor (just the actor for an accusation), in world px.
+func _action_world() -> Vector2:
+	var a := _actor_world()
+	var gi: int = (_catch if not _catch.is_empty() else _near).get("guard", -1)
+	if gi >= 0 and gi < sim.staff.size():
+		var g := IsoGrid.project(sim.staff[gi]["pos"]) - Vector2(0, 10)
+		if g.distance_to(a) < 120.0:
+			return (a + g) * 0.5
+	return a
+
+func _actor_world() -> Vector2:
+	var cell: Vector2 = Vector2.ZERO
+	if not _catch.is_empty():
+		cell = _catch["pos"]
+	elif not _near.is_empty():
+		cell = _near["pos"]
+		for g: Dictionary in sim.guests:
+			if g["id"] == _near["id"]:
+				cell = g["pos"]
+	return IsoGrid.project(cell) - Vector2(0, WalkerView.LIFT + 6)
+
+func _screen(w: Vector2) -> Vector2:
 	return get_viewport().get_canvas_transform() * w if is_inside_tree() else w
 
-## A click while it runs: skip to the slide out, and nothing under the mouse gets it. The wheel still zooms.
+func _zoom() -> float:
+	return get_viewport().get_canvas_transform().get_scale().x if is_inside_tree() else 1.0
+
+func _place_name(origin: Variant) -> String:
+	if map and origin is Vector2i and map.buildings.has(origin):
+		var n: String = Buildings.get_def(map.buildings[origin])["name"]
+		return n.get_slice(" · ", n.get_slice_count(" · ") - 1).to_lower()  # "Habitat · Fence" → "fence"
+	if map and origin is Vector2i and map.habitats.has(origin):
+		return "habitat"
+	return "park"
+
+## Stays in colour: the actor, the guard and the building, as soft round spots in screen px.
+func _focus_spots() -> Array[Vector3]:
+	var z := _zoom()
+	var a := _screen(_actor_world())
+	var out: Array[Vector3] = [Vector3(a.x, a.y, 30.0 * z)]
+	var gi: int = _catch.get("guard", -1)
+	if gi >= 0 and gi < sim.staff.size():
+		var g := _screen(IsoGrid.project(sim.staff[gi]["pos"]) - Vector2(0, 10))
+		out.append(Vector3(g.x, g.y, 24.0 * z))
+	var origin: Variant = _catch.get("origin")
+	if map and origin is Vector2i and (map.buildings.has(origin) or map.habitats.has(origin)):
+		var cs := map.cells(origin)
+		var mid := Vector2.ZERO
+		for c in cs:
+			mid += IsoGrid.to_screen(c)
+		var b := _screen(mid / maxf(cs.size(), 1) - Vector2(0, 14))
+		out.append(Vector3(b.x, b.y, (26.0 + 18.0 * sqrt(cs.size())) * z))
+	return out
+
+## A click once the bubble is up: the next bubble, or close after the last. Every click in the scene is ours;
+## the wheel isn't.
 func _input(event: InputEvent) -> void:
 	var mb := event as InputEventMouseButton
-	if active and mb and mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
-		t = maxf(t, OUT - SLIDE)
+	if phase == "catch" and mb and mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT, MOUSE_BUTTON_MIDDLE]:
+		advance()
 		if is_inside_tree():
 			get_viewport().set_input_as_handled()
 
-## The beat at the spot: pops in over REACT, stays until the panel has landed, then fades.
-func _draw_reaction() -> void:
-	if not active or _catch.is_empty() or t > OUT:
+## The next bubble (also the demo's auto-click). Does nothing before the first bubble is up.
+func advance() -> void:
+	if phase == "catch" and t >= TALK and steps.next():
+		_enter("out")
+
+## Ready for a click: the bubble is up.
+func waiting() -> bool:
+	return phase == "catch" and t >= TALK + SpeechBubble.POP
+
+func _fade() -> float:
+	return 1.0 - clampf(t / OUT, 0.0, 1.0) if phase == "out" else 1.0
+
+## The actor, still standing where it was caught (the sim has taken it already), and the reaction at its peak.
+func _draw_spot() -> void:
+	if _catch.is_empty() or phase == "near":
 		return
-	var at := _screen_spot()
-	var pop := clampf(t / (REACT * 0.6), 0.0, 1.0)
-	var grow := 1.0 + 0.25 * sin(pop * PI)  # a little overshoot
-	var fade := clampf((OUT - SLIDE - t) / 0.3, 0.0, 1.0)
-	var kind := str(_catch.get("kind", ""))
-	if kind == "thief":  # bills flutter off the spot
-		for i in 4:
-			var dir := Vector2.from_angle(-PI * (0.2 + 0.2 * i))
-			var p := at + dir * (14.0 + 70.0 * (1.0 - pow(1.0 - clampf(t / 1.2, 0.0, 1.0), 2.0))) + Vector2(0, 10.0 * t * t)
-			_spot.draw_set_transform(p, sin(t * 6.0 + i * 1.7) * 0.6 + dir.angle(), Vector2.ONE * pop)
-			var bill := Squircle.points(Vector2.ZERO, Vector2(10, 6), 4.0, 16)
-			_spot.draw_colored_polygon(bill, Color(Palette.BUTTER, fade))
-			_spot.draw_colored_polygon(Squircle.points(Vector2.ZERO, Vector2(2.6, 2.6), 4.0, 12), Color(Palette.shade(Palette.BUTTER, 0.22), fade))
-			bill.append(bill[0])
-			_spot.draw_polyline(bill, Color(Palette.INK, 0.2 * fade), 1.0, true)
-	elif SHOUTS.has(kind):  # a bystander shouts: a bubble up and to the side, its tail on the spot
-		var text: String = SHOUTS[kind]
-		var f := Palette.FONT_BOLD
-		var size := f.get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18)
-		var tip := at + Vector2(-10, -16)
-		_spot.draw_set_transform(tip, 0.0, Vector2.ONE * pop * grow)
-		var c := Vector2(-size.x * 0.5 - 10.0, -30.0)
-		var half := size * 0.5 + Vector2(12, 6)
-		_spot.draw_colored_polygon(PackedVector2Array([Vector2(-6, -24), Vector2.ZERO, Vector2(-18, -24)]), Color(Palette.CLOUD, fade))
-		var body := Squircle.points(c, half, 4.0, 32)
-		_spot.draw_colored_polygon(body, Color(Palette.CLOUD, fade))
-		body.append(body[0])
-		_spot.draw_polyline(body, Color(Palette.INK, 0.2 * fade), 1.5, true)
-		_spot.draw_string(f, c + Vector2(-size.x * 0.5, f.get_ascent(18) * 0.5 - 1.0), text, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Color(Palette.INK, fade))
-	else:  # "!" pops over the action
-		_spot.draw_set_transform(at + Vector2(0, -26), 0.0, Vector2.ONE * pop * grow)
-		var mark := Color(Palette.shade(Palette.CORAL, 0.15), fade)
-		_spot.draw_colored_polygon(Squircle.points(Vector2(0, -12), Vector2(10, 12) * 1.25, 4.0, 24), Color(Palette.CLOUD, fade))
-		_spot.draw_colored_polygon(Squircle.points(Vector2(0, -15), Vector2(3.2, 7.5), 4.0, 16), mark)
-		_spot.draw_colored_polygon(Squircle.points(Vector2(0, -1), Vector2(3.2, 3.2), 4.0, 12), mark)
-	_spot.draw_set_transform(Vector2.ZERO)
+	var z := _zoom()
+	var foot := _screen(_actor_world() + Vector2(0, 6))
+	var alpha := _fade()
+	_spot.draw_colored_polygon(Squircle.points(foot, Vector2(4.0, 2.0) * z, 4.0, 16), Color(Palette.INK, 0.15 * alpha))
+	var body := Squircle.points(foot - Vector2(0, 4.8 * z), Vector2(4.0, 4.8) * z, 4.0, 20)
+	_spot.draw_colored_polygon(body, Color(ACTOR, alpha))
+	body.append(body[0])
+	_spot.draw_polyline(body, Color(Palette.INK, 0.3 * alpha), 1.0, true)
+	var p := Effect.progress(t, REACT) if phase == "catch" else Effect.PEAK
+	Effect.draw(_spot, str(_catch.get("kind", "")), _screen(_actor_world()), p, alpha, 1.3)
+
+## What happened, then the explanations, under the picture.
+func _draw_talk() -> void:
+	if phase == "near" or phase == "" or panel.rect.size == Vector2.ZERO:
+		return
+	var s := t - TALK if phase == "catch" else 1.0
+	var c := Vector2(panel.rect.get_center().x, panel.rect.end.y - 40.0) + panel.offset()
+	SpeechBubble.draw(_talk, c, steps.current(), minf(panel.rect.size.x - 60.0, 440.0), 17, SpeechBubble.pop_at(s),
+		_fade(), "Click to close" if steps.last() else "Click to continue")
 
 func _draw_closeup(ci: CanvasItem, inner: PackedVector2Array) -> void:
 	draw_closeup(ci, inner, str(_catch.get("kind", "")), t)
 
-## The panel's picture: the guard (left) has the actor (right) by the shoulder; the actor holds up its prop. Static so
-## tests/show_props.gd can draw all four.
+## The panel's picture: the guard (left) has the actor (right) by the shoulder; the actor holds up its prop. Sized to
+## the panel. Static so tests/show_props.gd can draw all four.
 static func draw_closeup(ci: CanvasItem, shape: PackedVector2Array, kind: String, s: float) -> void:
 	var box := Rect2(shape[0], Vector2.ZERO)
 	for p in shape:
 		box = box.expand(p)
 	var c := box.get_center()
 	var half := box.size * 0.5
+	var k := minf(box.size.x / 300.0, box.size.y / 200.0)
 	ci.draw_colored_polygon(shape, Palette.SKY.lerp(Palette.CLOUD, 0.55))  # sky
 	for band: Array in [[0.24, 2.0, Palette.GRASS], [0.38, 0.5, Palette.SAND]]:  # the ground, and a path across it
 		var y0: float = c.y + half.y * band[0]
@@ -170,35 +325,35 @@ static func draw_closeup(ci: CanvasItem, shape: PackedVector2Array, kind: String
 		for part in Geometry2D.intersect_polygons(shape, strip):
 			ci.draw_colored_polygon(part, band[2])
 	var floor := c.y + half.y * 0.48
-	var bob := sin(s * 5.0) * 1.5
-	var g := Vector2(c.x - half.x * 0.36, floor)
-	var a := Vector2(c.x + half.x * 0.16, floor)
-	_bean(ci, g, Vector2(30, 38), Palette.shade(GUARD, 0.3), GUARD, 1.0)
-	_bean(ci, a + Vector2(0, -bob * 0.5), Vector2(26, 32), ACTOR, Color(Palette.INK, 0.0), -1.0, true)
+	var bob := sin(s * 5.0) * 1.5 * k
+	var g := Vector2(c.x - 50.0 * k, floor)
+	var a := Vector2(c.x + 24.0 * k, floor)
+	_bean(ci, g, Vector2(30, 38) * k, Palette.shade(GUARD, 0.3), GUARD, 1.0, false, k)
+	_bean(ci, a + Vector2(0, -bob * 0.5), Vector2(26, 32) * k, ACTOR, Color(Palette.INK, 0.0), -1.0, true, k)
 	# the guard's hand on the actor's shoulder
-	ci.draw_colored_polygon(Squircle.points(a + Vector2(-20, -52), Vector2(8, 7), 4.0, 16), Palette.shade(GUARD, 0.3))
+	ci.draw_colored_polygon(Squircle.points(a + Vector2(-20, -52) * k, Vector2(8, 7) * k, 4.0, 16), Palette.shade(GUARD, 0.3))
 	# the actor's arm up, holding the prop over its shoulder
-	ci.draw_line(a + Vector2(18, -40), a + Vector2(30, -68 + bob), Palette.shade(ACTOR, 0.12), 7.0, true)
-	draw_prop(ci, kind, a + Vector2(40, -84 + bob), 3.6)
+	ci.draw_line(a + Vector2(18, -40) * k, a + Vector2(30 * k, -68 * k + bob), Palette.shade(ACTOR, 0.12), 7.0 * k, true)
+	draw_prop(ci, kind, a + Vector2(40 * k, -84 * k + bob), 3.6 * k)
 
 ## A face-forward bean for the close-up: shadow, body, cap, two eyes looking `look` (−1 left, 1 right).
-static func _bean(ci: CanvasItem, foot: Vector2, half: Vector2, col: Color, cap: Color, look: float, caught := false) -> void:
+static func _bean(ci: CanvasItem, foot: Vector2, half: Vector2, col: Color, cap: Color, look: float, caught := false, k := 1.0) -> void:
 	ci.draw_colored_polygon(Squircle.points(foot, Vector2(half.x, half.x * 0.3), 4.0, 24), Color(Palette.INK, 0.12))
 	var mid := foot - Vector2(0, half.y)
 	var body := Squircle.points(mid, half, 4.0, 32)
 	ci.draw_colored_polygon(body, col)
-	ci.draw_colored_polygon(Squircle.points(mid + Vector2(half.x * 0.35, 2), half * Vector2(0.55, 0.9), 4.0, 24), Palette.shade(col, 0.08))
+	ci.draw_colored_polygon(Squircle.points(mid + Vector2(half.x * 0.35, 2 * k), half * Vector2(0.55, 0.9), 4.0, 24), Palette.shade(col, 0.08))
 	body.append(body[0])
-	ci.draw_polyline(body, Color(Palette.INK, 0.3), 1.5, true)
+	ci.draw_polyline(body, Color(Palette.INK, 0.3), 1.5 * k, true)
 	if cap.a > 0.0:
-		ci.draw_colored_polygon(Squircle.points(foot - Vector2(0, half.y * 2.0 - 3.0), Vector2(half.x * 0.92, half.y * 0.32), 4.0, 24), cap)
+		ci.draw_colored_polygon(Squircle.points(foot - Vector2(0, half.y * 2.0 - 3.0 * k), Vector2(half.x * 0.92, half.y * 0.32), 4.0, 24), cap)
 	var eyes := mid + Vector2(look * half.x * 0.25, -half.y * 0.25)
 	for dx: float in [-0.3, 0.3]:
-		ci.draw_colored_polygon(Squircle.points(eyes + Vector2(dx * half.x, 0), Vector2(2.6, 3.4), 4.0, 12), Palette.INK)
+		ci.draw_colored_polygon(Squircle.points(eyes + Vector2(dx * half.x, 0), Vector2(2.6, 3.4) * k, 4.0, 12), Palette.INK)
 	if caught:  # a small "o" of surprise
-		ci.draw_arc(eyes + Vector2(0, half.y * 0.42), 3.5, 0.0, TAU, 16, Palette.INK, 1.5, true)
+		ci.draw_arc(eyes + Vector2(0, half.y * 0.42), 3.5 * k, 0.0, TAU, 16, Palette.INK, 1.5 * k, true)
 	else:  # a firm little line
-		ci.draw_line(eyes + Vector2(-5, half.y * 0.42), eyes + Vector2(5, half.y * 0.42), Palette.INK, 1.5, true)
+		ci.draw_line(eyes + Vector2(-5 * k, half.y * 0.42), eyes + Vector2(5 * k, half.y * 0.42), Palette.INK, 1.5 * k, true)
 
 ## The crime's prop centred on `c`, about 10×`s` px: spray can (hooligan), money bag (thief), notepad (spy),
 ## candy wrapper (litterbug). Anything else draws nothing.

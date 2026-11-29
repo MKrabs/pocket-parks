@@ -11,10 +11,12 @@ and the game shows the latest entry in its "What's new" card.
   The park stays closed (no guests, no groups from friends) until you open the gate.
   Existing parks are not affected.
 ### Added
-- **Your first catch plays like a comic:** the park slows down, someone shouts (or a "!" pops, or the stolen bills fly),
-  then a comic panel (a new odd shape each time) slides in from the screen edge away from the spot: the guard and the
-  troublemaker holding up what they did it with (spray can, money bag, notepad or candy wrapper). Then everything speeds up again. It happens once per park; a
-  click skips it.
+- **Your first catch plays as a slow-motion scene:** as a guard closes in, the park slows and the camera zooms in on
+  the chase. At the catch everything freezes mid-shout (or mid-"!", or with the stolen bills in the air). The rest of
+  the park fades so the guard, the troublemaker and the building stand out, and a comic panel fills the other half of
+  the screen: the guard and the troublemaker holding up what they did it with. A bubble says what happened ("The snack
+  stand was robbed!"); click through a few short tips on guards and on who sends troublemakers. After the last click
+  everything slides away and the park speeds up again. It happens once per park.
 - **A caretaker and six goals for a new park:** a small card under the park name shows the next step and its reward
   (repair the gate, fill the path, build a snack stand, open the gate, plant a tree, choose your direction). The
   caretaker by the gate says what to do. After the gate is fixed you name your park, and the last goal lets you turn

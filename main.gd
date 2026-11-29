@@ -32,7 +32,7 @@ var _visit_walkers: WalkerView
 var debug_visit := false  # tests/show_visit.gd: start inside a visit with a few people sent
 var pins := PinView.new()
 var fx := Feedback.new()
-var first := FirstCatch.new()  # the first catch in your park: slow motion and a comic cut-in
+var first := FirstCatch.new()  # the first catch in your park: a guided slow-motion scene
 var charm := CharmView.new()
 var toasts := CrimeToasts.new()
 var cam := IsoCamera.new()
@@ -163,6 +163,8 @@ func _ready() -> void:
 	fx.hud = hud
 	zoo.fx = fx
 	first.sim = sim
+	first.map = zoo.map
+	first.cam = cam
 	add_child(first)  # before fx: it marks the first arrest held before Feedback puffs it
 	add_child(fx)
 	charm.zoo = zoo
@@ -342,7 +344,7 @@ func _process(delta: float) -> void:
 		_hover(get_global_mouse_position(), get_viewport().get_mouse_position())
 		_tick_goals(delta)
 	var me := my_avatar()
-	if me.is_empty() or not follow or transition.visible:
+	if me.is_empty() or not follow or transition.visible or first.phase != "":
 		_chasing = false
 	elif not me["path"].is_empty() or _chasing:  # keeps easing in after the walk ends
 		var at := IsoGrid.project(me["pos"])

@@ -1,12 +1,11 @@
 class_name InsetPanel
 extends Node2D
 # A comic panel in screen space: an odd-shaped frame (trapezoid, parallelogram or an irregular 6–12-gon, random per
-# open) parked against the screen edge on the side away from the spot, sliding in from that edge. No tail: whoever
-# owns it marks the spot itself. The owner sets `slide` (0 = off screen, 1 = in place) and draws what is inside
+# open). place() is the split view: the panel takes the screen half away from the action and slides in from its outer
+# edge. No tail: whoever owns it marks the spot itself. The owner sets `slide` (0 = off screen, 1 = in place) and draws what is inside
 # through `content`. First used by FirstCatch.
 
 const PAD := 7.0     # the white gutter between the frame and the picture
-const CLEAR := 48.0  # px the panel keeps away from the spot
 
 var rect := Rect2()         # where the panel's bounds sit once in place
 var from := Vector2.RIGHT   # the side it slides in from (and out to)
@@ -15,23 +14,13 @@ var slide := 0.0
 var content: Callable      # func(ci: CanvasItem, inner: PackedVector2Array) -> void, the picture's outline in screen px
 var _screen := Rect2()
 
-## Where a panel of `size` goes for a spot at `target`, inside `safe` (the screen minus the HUD). Pure.
-## Against the edge of `safe` on the side with more room (spot on the left → panel at the right edge, entering from
-## the right), level with the spot as far as `safe` allows. If that still comes within CLEAR of the spot (a narrow
-## screen), it goes to the top or bottom edge instead, whichever is farther. {rect: Rect2, from: Vector2}.
-static func place(target: Vector2, size: Vector2, safe: Rect2) -> Dictionary:
-	var right := target.x - safe.position.x < safe.end.x - target.x
-	var r := _clamp(Rect2(Vector2(safe.end.x - size.x if right else safe.position.x, target.y - size.y * 0.5), size), safe)
-	var from := Vector2.RIGHT if right else Vector2.LEFT
-	if r.grow(CLEAR).has_point(target):
-		var below := target.y - safe.position.y < safe.end.y - target.y
-		r = _clamp(Rect2(Vector2(target.x - size.x * 0.5, safe.end.y - size.y if below else safe.position.y), size), safe)
-		from = Vector2.DOWN if below else Vector2.UP
-	return {"rect": r, "from": from}
-
-static func _clamp(r: Rect2, safe: Rect2) -> Rect2:
-	r.position = r.position.clamp(safe.position, safe.end - r.size)
-	return r
+## The split view: the panel fills the half of `safe` (the screen minus the HUD) away from the action, `gap` px off
+## the middle line, and slides in from that half's outer edge. Action on the right → panel in the left half, entering
+## from the left. {rect: Rect2, from: Vector2}. Pure.
+static func place(action_right: bool, safe: Rect2, gap := 16.0) -> Dictionary:
+	var w := safe.size.x * 0.5 - gap
+	var x := safe.position.x if action_right else safe.position.x + safe.size.x * 0.5 + gap
+	return {"rect": Rect2(x, safe.position.y, w, safe.size.y), "from": Vector2.LEFT if action_right else Vector2.RIGHT}
 
 ## A comic panel's outline inside Rect2(0, 0, size), from `seed`. Pure. One of: a trapezoid, a parallelogram, or an
 ## irregular 6–12-gon (corners cut at random). Always a simple polygon that spans most of the box.
@@ -74,13 +63,11 @@ static func comic_shape(size: Vector2, seed: int) -> PackedVector2Array:
 			pts.append(mid + (Vector2(w, h) * 0.5 - mid).normalized() * rng.randf_range(0.0, 0.03) * minf(w, h))
 	return pts
 
-## Aim away from `at` (screen px) with a panel of `size`, inside `safe` of `screen`, frame shape from `seed`; starts
-## off screen.
-func open(at: Vector2, size: Vector2, safe: Rect2, screen: Rect2, seed := 0) -> void:
-	var p := place(at, size, safe)
-	rect = p["rect"]
-	from = p["from"]
-	shape = comic_shape(size, seed)
+## Rest at `r`, slide in from the `dir` edge of `screen`, frame shape from `seed`; starts off screen.
+func open(r: Rect2, dir: Vector2, screen: Rect2, seed := 0) -> void:
+	rect = r
+	from = dir
+	shape = comic_shape(r.size, seed)
 	_screen = screen
 	slide = 0.0
 	queue_redraw()
