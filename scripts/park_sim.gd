@@ -114,6 +114,7 @@ var ban_days := BAN_DAYS             # the host's default ban for guard catches
 var _map: ParkMap
 var tree := ParkTree.new()  # the park tree (saved with the park): day ends and catches feed it, update() once a second
 var got_away: Dictionary = {}       # sender -> true once a thief it sent left with loot (sent_by tells the sender)
+var bots: Array = []                # sender names of bot friends: catching their people isn't a catch for the tree
 
 var _rng := RandomNumberGenerator.new()
 var _astar := AStarGrid2D.new()
@@ -836,7 +837,7 @@ func _wrongful(g: Dictionary) -> Dictionary:
 ## Caught with evidence: the sender is fined BASE_FINE × crimes, the loot goes back to the host.
 func _arrest(g: Dictionary, guard := -1) -> Dictionary:
 	var fine: int = BASE_FINE[g["kind"]] * g["crimes"]
-	tree.caught = true
+	tree.caught = tree.caught or (g["sender"] != "" and not g["sender"] in bots)  # only real players count
 	money += fine + g["loot"]
 	arrests.append({"tick": tick, "pos": g["pos"], "guard": guard, "amount": fine + g["loot"], "wrongful": false})
 	if g["sender"] != "":

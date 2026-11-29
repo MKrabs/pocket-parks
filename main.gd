@@ -141,6 +141,7 @@ func _ready() -> void:
 		net.load_state(saved.get("net", {}))
 		bar.pinned = saved.get("bar_pinned", false) == true
 		seen_version = str(saved.get("seen_version", ""))
+	sim.bots = BOTS
 	zoo.sim = sim
 	_rng.seed = 1
 	zoo.money_changed.connect(_on_map_changed)

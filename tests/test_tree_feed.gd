@@ -119,6 +119,27 @@ func _init() -> void:
 			break
 	ok(guarded, "a guard catch sets caught")
 
+	# Only real players count: a bot friend's thief caught leaves caught false.
+	var bot_caught := false
+	for s in 40:
+		sim = quiet(700 + s)
+		sim.bots = ["Mia"]
+		sim.send("thief", "Mia")
+		while sim.tick < ParkSim.DAY_TICKS and (find(sim, "thief").is_empty() or find(sim, "thief")["crimes"] == 0):
+			sim.step()
+		if not find(sim, "thief").is_empty():
+			bot_caught = not sim.accuse(find(sim, "thief")["id"])["wrongful"] and not sim.tree.caught
+			break
+	ok(bot_caught, "catching a bot friend's thief isn't a catch")
+
+	# A real player's avatar banned with evidence sets caught.
+	sim = quiet(5)
+	sim.bots = ["Mia"]
+	sim.join_avatar("Rae", Palette.CREAM)
+	sim.avatar("Rae")["kind"] = "thief"
+	sim.avatar("Rae")["crimes"] = 1
+	ok(not sim.accuse_avatar("Rae", 1)["wrongful"] and sim.tree.caught, "banning a real player's avatar sets caught")
+
 	# The tree goes into the save and comes back.
 	var m := ParkMap.new()
 	m.start_small()
