@@ -146,6 +146,10 @@ def main(argv):
     if cmd == "ready":
         ts = all_tickets()
         return print("\n".join(i for i, (m, _) in ts.items() if is_ready(m, ts))) or 0
+    if cmd == "pending":  # waiting on the owner: review + blocked, oldest first (./review)
+        ts = sorted((m for m, _ in all_tickets().values() if m["status"] in ("review", "blocked")),
+                    key=lambda m: m.get("since", ""))
+        return print("\n".join(m["id"] for m in ts)) or 0
     if cmd == "status":
         return print(all_tickets()[a[0]][0]["status"]) or 0
     if cmd == "approve" and merge(a[0]):
@@ -160,7 +164,7 @@ def main(argv):
     }
     if cmd in cmds:
         return move(a[0], *cmds[cmd], note)
-    print(__doc__ + "\nusage: tix [board [-w] | ready | claim AGENT [ID] | status ID | "
+    print(__doc__ + "\nusage: tix [board [-w] | ready | pending | claim AGENT [ID] | status ID | "
           "submit|approve|reject|release|block|unblock|done ID [note]]")
     return 1
 

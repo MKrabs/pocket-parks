@@ -118,9 +118,15 @@ A park starts neutral and grows into **at most two themes**. The tree is explici
 - Onboarding goal 6 (choose your direction) is the stand-in until the tree ships; then goal 6 becomes "Open the park tree"
   pointing at the checklist.
 
-**First catch (Decided by owner 2026-11-27).** The first time a bad actor is caught in your park, the game slows down
-gradually to 0.1× and the camera eases to the guard and the actor. The actor shows a small prop for its crime: a spray
-can (hooligan), a money bag (thief), a notepad (spy), a crumpled wrapper (litterbug). Then the game speeds up again.
+**First catch (Decided by owner 2026-11-29, second pass; replaces the earlier cut-in).** A guided slow-motion scene. The
+first time a bad actor is caught in your park, the camera moves to the spot just before it happens and the park slows down.
+The view splits in two: the action is centred in one half (the half on its side of the screen: action on the right means
+the right half), and the other half holds the picture. The camera zooms and pans into the action. The effects (shout, "!",
+bills flying) play to about 90% and freeze at their peak. Then the picture comes in (a close-up of the guard and the actor
+with the crime's prop), with the effects still held. Next, a text bubble says what happened ("The snack stand was robbed!").
+The things involved stay in colour and the rest of the park fades towards grey. The player clicks through one or more
+explanation bubbles. After the last click, everything animates out and the speed comes back. The bubbles, effects,
+animations and panels are our own small reusable library for later moments. Open: what visitors do during the slowdown.
 
 ## Screen layout (Default)
 Top-left: park name, level with its XP ring, a thin day bar. Top-right: money, guests, mood face; crime toasts

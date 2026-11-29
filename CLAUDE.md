@@ -3,7 +3,7 @@
 Isometric park builder in Godot 4.6 (GDScript). You build and run a park; themes (zoo,
 festival, ...) are data packs. Conflict is implicit: you visit parks and send in guests and hidden bad actors. **The game definition
 lives in `docs/design/game.md`. Read it before any gameplay ticket.** Current phase:
-0.3–0.6 are built (released as 0.5.0); waiting on the owner (GATE6, ONB). See the Roadmap in the design doc. Everything that doc marks
+0.7 (first start) and 0.8 (the park tree); 0.3–0.6 released as 0.5.0. See the Roadmap in the design doc. Everything that doc marks
 Parked stays parked.
 
 ## Roles
@@ -20,7 +20,12 @@ Parked stays parked.
 - `./factory` claims every READY ticket (todo + deps done + not human), up to the WIP
   limit of 4. It runs one `worker` per ticket in `.claude/worktrees/<ID>` on branch
   `t/<ID>`, headless, capped per run (`FACTORY_BUDGET_USD`, default $3).
-- `./wall` = tmux view: board on the left, live worker panes on the right.
+- `./wall` = tmux view: board on the left, live worker panes on the right. Its status bar shows
+  "◉ reviews open: N  [next] [all] [topic X·k]", always on (topic = related tickets: same id prefix, deps, or same source ticket).
+- `./review` (or `/review`, or click a button in the bar) = the owner's review session: a `review` window goes through every
+  review/blocked ticket one by one. A `reviewer` agent (`.claude/agents/reviewer.md`) summarises, opens the demo
+  (`./gd demo res://tests/show_<x>.gd`, named on the handoff's `Demo:` line) or draws the logic, asks 1–3
+  questions, then approves/rejects/unblocks on the owner's word, and the next ticket comes up.
 - `./tix board`, `./tix approve ID` (merges the branch), `./tix reject ID "why"`,
   `./tix unblock ID "answer"`, `./tix done ID` (for human-only tickets).
 - Logs: `tickets/log.txt` (state changes, cost per run), `logs/<ID>-<time>.jsonl`.

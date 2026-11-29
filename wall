@@ -7,6 +7,7 @@ pane per running worker on the right, tiled into a grid that adds columns as the
 
 Inside tmux: click a pane to focus it and type to that worker; Ctrl-b z zooms a pane;
 Ctrl-b d detaches (everything keeps running); window 1 shows the dispatcher log.
+The status bar shows "◉ reviews open: N  [next] [all] [topic X·k]", always on (./review).
 """
 import math, os, subprocess, sys
 from pathlib import Path
@@ -108,6 +109,15 @@ def layout():
     return r.returncode
 
 
+def review_bar():  # "◉ reviews open: 3  [next] [all] [topic TREE·2]" on the right of the status bar (see ./review)
+    rv = str(ROOT / "review")
+    for opt in [("status-interval", "5"), ("status-right-length", "90"), ("status-right", f"#({rv} bar)")]:
+        tmux("set", "-t", SESSION, *opt)
+    # Clicks on our ranges go to ./review; anything else keeps tmux's default (select the clicked window).
+    tmux("bind", "-n", "MouseDown1Status", "if", "-F", "#{m/r:^rv_,#{mouse_status_range}}",
+         f"run-shell -b '{rv} click #{{mouse_status_range}}'", "switch-client -t =")
+
+
 def start():
     if subprocess.run(["tmux", "has-session", "-t", SESSION], capture_output=True).returncode:
         me, root = str(ROOT / "wall"), str(ROOT)
@@ -124,6 +134,7 @@ def start():
         for hook in ["client-attached", "client-resized"]:
             tmux("set-hook", "-t", SESSION, hook, f"run-shell '{me} layout'")
         layout()
+    review_bar()
     cmd = "switch-client" if os.environ.get("TMUX") else "attach"
     os.execvpe("tmux", ["tmux", cmd, "-t", SESSION], ENV)
 

@@ -6,6 +6,8 @@
 #                           to out (default shots/main.png). Renders the main scene, or with `script`
 #                           a SceneTree script (e.g. res://tests/show_buildings.gd) that builds its own view
 #   ./gd export             build builds/PocketParks-macos.zip (universal, ad-hoc signed) and builds/PocketParks.x86_64
+#   ./gd demo script        open a SceneTree script (e.g. res://tests/show_first_catch.gd) in a real window,
+#                           for review demos; like shot, it never touches the real save
 #   ./gd run                open the game in a window (humans)
 #   ./gd edit               open the editor (humans)
 set -uo pipefail
@@ -45,7 +47,10 @@ case "${1:-}" in
       if grep -q 'ERROR' <<<"$out" || [ ! -s "${p#*:}" ]; then echo "FAIL ${p%%:*}"; grep -A1 ERROR <<<"$out" | head; rc=1; else echo "ok   ${p#*:}"; fi
     done
     exit $rc ;;
+  demo)
+    timeout 120 "$G" --headless --path . --import >/dev/null 2>&1
+    exec "$G" --path . -s "${2:?usage: ./gd demo res://tests/show_<thing>.gd}" ;;
   run)  exec "$G" --path . ;;
   edit) exec "$G" --path . -e ;;
-  *) sed -n '2,10p' "$0"; exit 1 ;;
+  *) sed -n '2,12p' "$0"; exit 1 ;;
 esac

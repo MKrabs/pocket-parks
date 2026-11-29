@@ -1,0 +1,27 @@
+---
+id: TREE4
+title: Feed the park tree from the sim: note_day, got_away, caught, update(), saved with the park
+status: done
+deps: TREE1
+area: progression
+parent: 0.8
+human: false
+owner: worker-TREE4
+since: 2026-11-29T23:03:11
+---
+## Goal
+`scripts/park_tree.gd` exists but nothing feeds it. Wire it into the park: day end calls `note_day(average mood)`, a sent thief
+delivering loot sets `got_away` (bot parks count), a catch in your own park (guard or accusation) sets `caught`, `update(map)` runs
+when the park changes, and `state()`/`of()` go into the park save. No UI.
+## Acceptance
+Tests: each of the three sim events sets its flag; the tree survives a save/load of the park. `./gd check` ok.
+
+> **review 2026-11-29T09:08:18:** Tree lives on the sim: ParkSim.tree (ParkTree). Day end (tick hits DAY_TICKS, after wages) calls tree.note_day(day_report().happiness). _arrest (guard catch, accuse with a crime, avatar _ban) sets tree.caught; wrongful accusations don't. A thief's loot delivered in _settle (leaving through the gate, or still inside at new_day) records got_away[sender]; sent_by() now carries 'got_away', so bot parks feed it in main.step_world (vs.sent_by(Visit.ME)) and real hosts send it in the ledger 'inside' totals (main._process reads net.visit_ledger while live). tree.update(map) runs in load_map (every map change plus restore) and once per sim second in step() (builds finishing, comfort). SaveGame.pack writes 'tree': state(); restore uses ParkTree.of(d.get('tree', {})), so old saves get a fresh tree. Files: scripts/park_sim.gd, scripts/save_game.gd, main.gd, tests/test_tree_feed.gd (new). ./gd check: all ok. No screenshot and no changelog line: nothing the player sees changes. Not verified: the live-network path (the visit_ledger got_away flag over a real host); it's only covered by the bot/sent_by test. Guesses: an avatar whose worst crime is theft and who walks out with loot also counts as got_away for its sender key (net.player); main only reads the Visit.ME key for bot parks, so only sent thieves count there. Bot park sims also run their own tree (harmless and never saved).
+
+> **todo 2026-11-29T09:48:59:** Owner: only sent thieves count for got_away (not your avatar stealing in person), and the thief must walk out through the gate. A thief still inside with loot when the day ends does NOT count. Notes: in _settle, set got_away only for kind=='thief' when it leaves via the gate, not from the new_day settle path; drop the avatar path. Add a test for each of those two cases. Also tighten the day-end test so it fails if note_day is never called (e.g. force a mood >= 70 and check good_day). The live-host gap after you leave is ticket TREE5, not this one.
+
+> **review 2026-11-29T09:57:00:** Owner review fixed. ParkSim._settle(g, gate := false): got_away[sender] is set only when gate is true, kind=='thief' and loot>0. Only the gate-exit call in step() passes true; the new_day settle and the avatar settle (_settle_avatar) keep the default false, so a thief still inside at closing and your own avatar stealing in person both get their loot home but don't count. tests/test_tree_feed.gd: (1) day-end test now sets mood 90 at DAY_TICKS-1, checks good_day is false before step() and true after; a mood-10 day stays false, so the test fails if day end never calls note_day; (2) a sent thief out the gate sets got_away for its sender only, not the host tree; (3) new: a thief still inside with loot at new_day gets ledger>0 but no got_away; (4) new: an avatar with kind thief and loot reaching the gate is paid but gets no got_away. The rest is unchanged from the first attempt (caught, update, save). Files: scripts/park_sim.gd, tests/test_tree_feed.gd. ./gd check: 50 ok, nothing else. No screenshot: nothing visual changed. Not verified: the live-host path (TREE5).
+
+> **todo 2026-11-29T10:23:28:** Owner: gate 5 'caught' counts only catches of real players: actors a real (network) player sent, or a real player's avatar caught in person. Actors sent by bot friends (main.BOTS: Mia, Theo, via send_group -> sim.send(k, bot)) must NOT set tree.caught. Notes: _arrest currently sets caught for every sender; keep the sim free of main's BOTS list (e.g. let the sim record the caught sender and decide in main, or pass the bot names in). Add tests: a bot-sent thief caught leaves caught false; a real-player-sent actor caught sets it; a real avatar banned with evidence sets it. Code quality otherwise fine; everything else stays as it is.
+
+> **review 2026-11-29T10:30:27:** Owner review fixed. ParkSim gets a 'bots' array (sender names of bot friends); main sets sim.bots = BOTS once after the sim is created or restored, so the sim doesn't depend on main. _arrest now sets tree.caught only if the caught person's sender isn't empty and isn't in bots. That covers a real player's sent actor (guard catch or accusation) and a real avatar banned with evidence (_ban -> _arrest, sender = avatar name). Tests added to tests/test_tree_feed.gd: catching a thief sent by bot Mia (accusation after a crime) leaves caught false; banning the real avatar Rae with a crime sets it. The existing guard and accusation tests (sender 'a', not a bot) are the real-player cases and still pass. Files: scripts/park_sim.gd, main.gd, tests/test_tree_feed.gd. ./gd check: 50 ok, nothing else. No screenshot: nothing visual changed. Guesses: actors with no sender ('') don't count either, since they aren't a real player. Not verified: main's wiring of sim.bots in a running game (only the sim is under test).

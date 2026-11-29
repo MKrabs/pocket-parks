@@ -23,12 +23,17 @@ Godot 4.6 (GDScript). You own ONE ticket. The ticket text is in your prompt.
 2. For anything visual: `./gd shot shots/<ID>.png`, then **Read the PNG and look at it**.
    Fix what looks wrong (off-screen, overlapping, harsh colours, sharp corners). Repeat
    until it looks right. `shots/` is git-ignored, so don't commit it.
-3. Commit on the branch with a message `<ID>: <summary>` ending with the line
+3. **Demo for the owner's review:** for anything the player sees or does, a `tests/show_<thing>.gd` (a SceneTree
+   script, like the existing ones) that opens straight into the state where the change happens within a few
+   seconds, e.g. a guard right next to a troublemaker. Reuse or extend an existing show script when one fits.
+   Check it with `./gd shot`. Logic only: no script; give one worked example with real numbers in the handoff.
+4. Commit on the branch with a message `<ID>: <summary>` ending with the line
    `Co-Authored-By: Claude Opus 5.5 <noreply@anthropic.com>`.
 
 ## Handing back (always end with exactly one of these)
 - Done: `./tix submit <ID> "<handoff: what you built, which files, the ./gd check result,
-  what the screenshot shows, what you could not verify, the guesses you made>"`
+  what the screenshot shows, what you could not verify, the guesses you made, and a last line
+  `Demo: ./gd demo res://tests/show_<thing>.gd (what to watch)` or `Demo: logic only`>"`
 - Stuck on a decision only a human can make, or a missing prerequisite:
   `./tix block <ID> "<one clear question + the options you see>"`, then stop.
   Don't guess on product decisions. Do guess on implementation details, and say so in the handoff.

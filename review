@@ -1,0 +1,181 @@
+#!/usr/bin/env python3
+"""review: sit down with a reviewer agent, one ticket at a time, inside the wall.
+
+  ./review [start] [next|all|topic]
+                     open the `review` window in the wall (default: all) on the tickets waiting on you
+                     (review + blocked), oldest first. next = just the oldest one; topic = the oldest one
+                     and everything related to it (see topics()). Left pane = the ticket card, right pane = a live reviewer agent that
+                     summarises, opens the demo, asks you its questions, then approves/rejects/unblocks.
+                     When the ticket's status changes the pane closes and the next ticket comes up.
+  ./review bar       the status-bar text the wall shows: "◉ reviews open: 3  [next] [all] [topic TREE·2]"
+  ./review test      self-check of the bar logic
+
+In the card pane: s = skip this ticket for now, q = stop reviewing.
+"""
+import os, re, select, subprocess, sys, termios, textwrap, time, tty
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parent
+SESSION = os.environ.get("WALL_SESSION", "factory")
+ENV = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE") or k == "CLAUDE_CONFIG_DIR"}
+
+
+def tmux(*a):
+    return subprocess.run(["tmux", *a], capture_output=True, text=True, env=ENV).stdout.strip()
+
+
+def tix(*a):
+    return subprocess.run([str(ROOT / "tix"), *a], capture_output=True, text=True).stdout.strip()
+
+
+def git(*a):
+    return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout.strip()
+
+
+def topics(ids, texts):
+    """Group pending ids by relation: same id prefix (TREE4, TREE5), or one names the other or both name the
+    same ticket (deps, or "from the owner's GATE6 notes"). texts = {id: ticket file text}, every ticket."""
+    # ponytail: shared mention of any ticket links them; if a hub ticket (ONB3) glues everything, drop hubs
+    def keys(i):
+        return {i.rstrip("0123456789") or i} | {m for m in re.findall(r"\b[A-Z][A-Z0-9]+\b", texts.get(i, "")) if m in texts}
+    groups = []  # [(ids, keys)], merged as we go
+    for i in ids:
+        ks, mine = keys(i) | {i}, [i]
+        for g in [g for g in groups if g[1] & ks]:
+            groups.remove(g)
+            mine, ks = g[0] + mine, g[1] | ks
+        groups.append((mine, ks))
+    return sorted((sorted(g[0], key=ids.index) for g in groups), key=lambda g: ids.index(g[0]))
+
+
+def texts():
+    return {p.stem: p.read_text() for p in (ROOT / "tickets").glob("*.md")}
+
+
+def banner(ids, groups):
+    """Status-bar text: always shown, buttons only when something waits on the owner."""
+    out = f"#[bold]◉ reviews open: {len(ids)}#[nobold] "
+    if not ids:
+        return out
+    out += " #[range=user|rv_next][next]#[norange] "
+    if len(ids) == 1:
+        return out
+    t = groups[0]
+    return out + ("#[range=user|rv_all][all]#[norange] "
+                  f"#[range=user|rv_topic][topic {t[0].rstrip('0123456789')}·{len(t)}]#[norange] ")
+
+
+def bar():
+    if "review" in tmux("list-windows", "-t", SESSION, "-F", "#{window_name}").split():
+        return print("#[bold]◉ reviewing#[nobold] ")
+    ids = tix("pending").split()
+    print(banner(ids, topics(ids, texts()) if ids else []))
+
+
+def start(mode="all"):
+    if subprocess.run(["tmux", "has-session", "-t", SESSION], capture_output=True, env=ENV).returncode:
+        return print("no wall running: start ./wall first") or 1
+    if "review" not in tmux("list-windows", "-t", SESSION, "-F", "#{window_name}").split():
+        ids = tix("pending").split()
+        only = {"next": ids[:1], "topic": (topics(ids, texts()) or [[]])[0]}.get(mode)
+        tmux("new-window", "-d", "-t", f"{SESSION}:", "-n", "review", "-c", str(ROOT), str(ROOT / "review"), "loop",
+             *(only if only is not None else []))
+    tmux("select-window", "-t", f"{SESSION}:review")
+    tmux("refresh-client", "-S")
+    return 0
+
+
+def card(tid, left, width):
+    head, _, body = (ROOT / "tickets" / f"{tid}.md").read_text().partition("\n---\n")
+    meta = dict(l.split(": ", 1) for l in head.splitlines() if ": " in l)
+    last = body.rsplit("> **", 1)[-1].split(":** ", 1)[-1] if "> **" in body else body  # handoff or question
+    lines = textwrap.wrap(last.strip(), width)
+    os.system("clear")
+    print(f"\033[1mREVIEW  {tid}\033[0m  ·  {meta.get('status')}  ·  {left} waiting on you\n")
+    print(textwrap.fill(meta.get("title", ""), width), "\n")
+    print("\n".join(lines[:14]) + ("\n…  (the agent sums it up →)" if len(lines) > 14 else ""))
+    if git("rev-parse", "--verify", "-q", f"t/{tid}"):
+        print("\n" + git("diff", "--stat=" + str(width), f"master...t/{tid}"))
+    print("\n\033[2m[s] skip for now   [q] stop reviewing\033[0m")
+
+
+def getkey(sec):
+    r, _, _ = select.select([sys.stdin], [], [], sec)
+    return sys.stdin.read(1) if r else ""
+
+
+def prompt(tid):
+    # the file, not its text: tmux refuses long commands and tickets grow with every review round
+    return (f"Review ticket {tid} with the owner. Worktree: .claude/worktrees/{tid}, branch t/{tid}. "
+            f"Read the full ticket first: tickets/{tid}.md")
+
+
+def loop(only=None):  # only = the ids to go through (next / topic); None = everything pending
+    me = os.environ.get("TMUX_PANE", "")
+    skipped = []
+    old = termios.tcgetattr(sys.stdin)
+    tty.setcbreak(sys.stdin)
+    try:
+        while True:
+            ids = [i for i in tix("pending").split() if i not in skipped and (only is None or i in only)]
+            if not ids:
+                os.system("clear")
+                print("Nothing left to review." + (f" Skipped: {' '.join(skipped)}" if skipped else ""))
+                print("Any key closes this window.")
+                return getkey(3600)
+            tid, status = ids[0], tix("status", ids[0])
+            card(tid, len(ids), max(30, int(tmux("display", "-p", "-t", me, "#{pane_width}") or 60) * 0.32 - 2))
+            pane = tmux("split-window", "-h", "-d", "-l", "68%", "-t", me, "-c", str(ROOT), "-P", "-F", "#{pane_id}",
+                        "claude", prompt(tid), "--agent", "reviewer", "-n", f"review-{tid}", "--permission-mode", "auto")
+            if not pane:  # split failed: say so instead of waiting on an agent that never started
+                print("\n\033[1mThe reviewer agent didn't start.\033[0m Any key goes on.")
+                getkey(3600)
+                skipped.append(tid)
+                continue
+            tmux("set", "-p", "-t", pane, "@ticket", tid)
+            key = ""
+            while key not in ("s", "q") and tix("status", tid) == status and tmux("display", "-p", "-t", pane, "ok") == "ok":
+                key = getkey(3)
+            if tix("status", tid) != status:
+                time.sleep(4)  # let the owner read the agent's last line
+            else:
+                skipped.append(tid)  # skipped, or the pane closed without a decision
+            tmux("kill-pane", "-t", pane)
+            if key == "q":
+                return
+    finally:
+        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old)
+
+
+def test():
+    assert banner([], []) == "#[bold]◉ reviews open: 0#[nobold] "
+    b = banner(["TREE5", "CATCH1"], [["TREE5", "CATCH1"]])
+    one = banner(["A"], [["A"]])
+    assert "rv_next" in one and "rv_all" not in one and "rv_topic" not in one   # one ticket: just [next]
+    assert "reviews open: 2" in b and "rv_next" in b and "rv_all" in b and "[topic TREE·2]" in b
+    t = {"TREE4": "", "TREE5": "deps: TREE4, CATCH1", "CATCH1": "", "FIX1": "From the GATE6 notes", "GATE6": "",
+         "TILE1": "GATE6 notes", "PERF": "", "Z1": ""}
+    assert topics(["TREE5", "TREE4"], t) == [["TREE5", "TREE4"]]                  # same prefix
+    assert topics(["CATCH1", "TREE5"], t) == [["CATCH1", "TREE5"]]                # deps
+    assert topics(["FIX1", "PERF", "TILE1"], t) == [["FIX1", "TILE1"], ["PERF"]]  # same source, unrelated apart
+    assert topics(["CATCH1", "PERF", "TREE5"], t) == [["CATCH1", "TREE5"], ["PERF"]]
+    print("ok")
+
+
+if __name__ == "__main__":
+    cmd = (sys.argv[1:] or ["start"])[0]
+    if cmd == "click":  # from the wall's status-bar mouse binding: ./review click rv_start
+        cmd = sys.argv[2].removeprefix("rv_") if len(sys.argv) > 2 else ""
+    if cmd == "bar":
+        bar()
+    elif cmd == "loop":
+        loop(sys.argv[2:] or None)
+    elif cmd == "test":
+        test()
+    elif cmd in ("next", "all", "topic"):  # bar buttons
+        sys.exit(start(cmd))
+    elif cmd == "start":
+        sys.exit(start(sys.argv[2] if len(sys.argv) > 2 else "all"))
+    else:
+        print(__doc__)
+        sys.exit(1)
