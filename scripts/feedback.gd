@@ -115,7 +115,7 @@ func _float(o: Vector2i, amount: int) -> void:
 ## Caught actors vanish in a puff (wrongly accused ones walk off); the guard hops; the money coin flies.
 func _arrest(a: Dictionary) -> void:
 	var at := IsoGrid.project(a["pos"]) - Vector2(0, WalkerView.LIFT + 5)
-	if not a["wrongful"]:
+	if not a["wrongful"] and not a.get("held", false):  # FirstCatch holds the first one and puffs it itself
 		Motion.puff_at(self, at, Motion.ARREST_PUFF)
 	if a["guard"] >= 0:
 		walkers.hop(a["guard"])
