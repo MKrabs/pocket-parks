@@ -18,7 +18,7 @@ static func pack(map: ParkMap, sim: ParkSim, day: int, stolen: Array, net := {})
 		"open": sim.open, "wrecked": sim.closed.keys().filter(func(o: Vector2i) -> bool: return sim.closed[o] >= ParkSim.UNTIL_REPAIRED),
 		"map": {"buildings": map.buildings, "levels": map.levels, "rotations": map.rotations, "owned": map.owned,
 			"bought": map.bought, "specialties": map.specialties, "habitats": map.habitats, "spec_xp": map.spec_xp}.duplicate(true),
-		"money": sim.money, "xp": sim.xp, "tick": sim.tick,
+		"money": sim.money, "xp": sim.xp, "tick": sim.tick, "tree": sim.tree.state(),
 		"staff": sim.staff.map(func(s: Dictionary) -> Dictionary: return {"kind": s["kind"], "level": s["level"]}),
 		"jobs": sim.jobs.duplicate(true), "builders": sim.builders.duplicate(true)}
 
@@ -54,6 +54,7 @@ static func restore(d: Dictionary, map: ParkMap) -> ParkSim:
 	sim.open = d.get("open", true) == true  # saves from before ONB1 are open parks
 	for o: Vector2i in d.get("wrecked", []):
 		sim.closed[o] = ParkSim.UNTIL_REPAIRED
+	sim.tree = ParkTree.of(d.get("tree", {}))  # saves from before TREE4: a fresh tree
 	sim.load_map(map)  # sites stay closed, saved builders keep their sheds
 	for s: Dictionary in d["staff"]:
 		sim.staff.append(sim._walker(s["kind"]))
