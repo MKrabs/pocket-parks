@@ -87,6 +87,8 @@ func _init() -> void:
 	var loot: int = hsim.ledger["Carl"] + paid - share
 	ok(hsim.events.size() > robbed and loot > 0, "thief robbed and left (%d)" % loot)
 	ok(pump(host, client, func() -> bool: return client.sim.money == m0 + share + loot - paid), "loot paid")
+	ok(hsim.got_away.has("Carl") and client.sim.tree.got_away_pending == "Hana", "the escape reaches the client as a pending notice")
+	ok(not client.sim.tree.got_away, "the ledger alone doesn't count it")
 
 	# Caught with evidence: the fine comes off the client's money.
 	client.send_person("thief")
@@ -118,20 +120,39 @@ func _init() -> void:
 	ok(pump(host, client, func() -> bool: return hsim.sent_by("Carl")["guests"] == 1), "third guest queued")
 	client.leave()
 	ok(pump(host, client, func() -> bool: return host._names.is_empty()), "host notices the visitor left")
+	client.sim.tree.got_away_pending = ""  # as if the thief got out after Carl left
 	empty_of(hsim, "Carl")
 	owed = hsim.ledger["Carl"]
 	ok(owed > share + loot - r["fine"] - paid - Visit.PRICES["guest"], "the guest settled while Carl was away")
 	ok(client.sim.money == money, "nothing paid while away")
 	client.join("127.0.0.1", host.port)
 	ok(pump(host, client, func() -> bool: return client.sim.money == m0 + owed), "paid on reconnect, once")
+	ok(client.sim.tree.got_away_pending == "Hana" and not client.sim.tree.got_away, "the notice is owed again on reconnect")
 	for i in 20:
 		host.poll(0.01)
 		client.poll(0.01)
 	ok(client.sim.money == m0 + owed, "and only once")
+	# Seen at home (the notice closed): now it counts, and the next connect brings no second notice.
+	var notice := GotAwayNotice.new()
+	notice.closed.connect(client.sim.tree.seen_escape)
+	notice.open(client.sim.tree.got_away_pending)
+	ok(notice.is_open() and GotAwayNotice.line(notice.host) == "Your thief got away from Hana's park!", "the notice names the park")
+	notice.close()
+	ok(not client.sim.tree.got_away, "a click before it has slid in doesn't close it")
+	notice.t = GotAwayNotice.SLIDE
+	notice.close()
+	ok(client.sim.tree.got_away and client.sim.tree.got_away_pending == "", "closing the notice counts it")
+	notice.free()
+	client.leave()
+	ok(pump(host, client, func() -> bool: return host._names.is_empty()), "Carl leaves again")
+	var seen_seq: int = client.got["Hana"]["seq"]
+	client.join("127.0.0.1", host.port)
+	ok(pump(host, client, func() -> bool: return client.got["Hana"]["seq"] > seen_seq), "and reconnects: a new ledger")
+	ok(client.sim.tree.got_away_pending == "", "no second notice after a reconnect")
 
 	# The host keeps the ledger on disk; the visitor keeps its seq and what it got.
 	var back := SaveGame.from_text(SaveGame.to_text(SaveGame.pack(park[0], hsim, 1, [], host.state())))
-	ok(SaveGame.restore(back, ParkMap.new()).ledger == hsim.ledger and back["net"]["seq"] == host.seq, "host ledger and seq saved")
+	ok(SaveGame.restore(back, ParkMap.new()).ledger == hsim.ledger and SaveGame.restore(back, ParkMap.new()).got_away == hsim.got_away and back["net"]["seq"] == host.seq, "host ledger and seq saved")
 	var c := Net.new()
 	c.load_state(SaveGame.from_text(SaveGame.to_text(SaveGame.pack(client.map, client.sim, 1, [], client.state())))["net"])
 	ok(c.player == "Carl" and c.got == client.got, "visitor name and payments saved")

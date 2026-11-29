@@ -381,7 +381,7 @@ func _tell() -> void:
 			continue
 		_told[peer] = now
 		seq += 1
-		_send(_host, peer, {"t": "ledger", "from": player, "seq": seq, "owed": now[0], "blueprints": now[1], "inside": now[2]})
+		_send(_host, peer, {"t": "ledger", "from": player, "seq": seq, "name": nick if nick != "" else player, "owed": now[0], "blueprints": now[1], "inside": now[2]})
 
 func _apply(m: Dictionary) -> void:
 	if m.get("t") == "ledger":
@@ -392,6 +392,8 @@ func _apply(m: Dictionary) -> void:
 			sim.money += m["owed"] - last["owed"]
 		got[m["from"]] = {"seq": m["seq"], "owed": m["owed"]}
 		visit_ledger = m["inside"]
+		if sim and m["inside"].get("got_away", false) == true:  # also when it got away after we left: on next connect
+			sim.tree.escaped(str(m.get("name", m["from"])))  # counts once the player saw the notice at home
 		stolen.emit(m["blueprints"])
 	elif m.get("t") == "map":
 		var d: Dictionary = m["map"]

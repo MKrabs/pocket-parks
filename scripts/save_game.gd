@@ -14,7 +14,8 @@ const KEYS := {"version": TYPE_INT, "theme": TYPE_STRING, "day": TYPE_INT, "stol
 static func pack(map: ParkMap, sim: ParkSim, day: int, stolen: Array, net := {}) -> Dictionary:
 	return {"version": VERSION, "theme": Buildings.active, "day": day, "stolen": stolen.duplicate(), "net": net.duplicate(true),
 		"ledger": sim.ledger.duplicate(true), "blueprints": sim.blueprints.duplicate(true), "fined": sim.fined.duplicate(true),
-		"charged": sim.charged.duplicate(true), "blacklist": sim.blacklist.duplicate(), "ban_days": sim.ban_days, "first_caught": sim.first_caught,
+		"charged": sim.charged.duplicate(true), "blacklist": sim.blacklist.duplicate(), "got_away": sim.got_away.duplicate(), "ban_days": sim.ban_days,
+		"first_caught": sim.first_caught,
 		"open": sim.open, "wrecked": sim.closed.keys().filter(func(o: Vector2i) -> bool: return sim.closed[o] >= ParkSim.UNTIL_REPAIRED),
 		"map": {"buildings": map.buildings, "levels": map.levels, "rotations": map.rotations, "owned": map.owned,
 			"bought": map.bought, "specialties": map.specialties, "habitats": map.habitats, "spec_xp": map.spec_xp}.duplicate(true),
@@ -50,6 +51,7 @@ static func restore(d: Dictionary, map: ParkMap) -> ParkSim:
 	sim.fined = d.get("fined", {})
 	sim.charged = d.get("charged", {})
 	sim.blacklist = d.get("blacklist", {})
+	sim.got_away = d.get("got_away", {})  # senders still owed the tree's got_away on their next visit
 	sim.ban_days = int(d.get("ban_days", ParkSim.BAN_DAYS))
 	sim.first_caught = d.get("first_caught", false) == true
 	sim.open = d.get("open", true) == true  # saves from before ONB1 are open parks

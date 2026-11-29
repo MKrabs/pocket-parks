@@ -115,7 +115,8 @@ const THEMES := {
 }
 
 # Gate conditions the map can't show, noted as they happen.
-var got_away := false  # gate 4
+var got_away := false  # gate 4: set only once the player closed the notice about it
+var got_away_pending := ""  # the park a thief we sent got away from, until GotAwayNotice has told us ("" = none)
 var caught := false  # gate 5
 var good_day := false  # gate 3
 var opened := false  # every gate condition met once; stays open
@@ -127,6 +128,17 @@ var dropped: Array[String] = []  # themes given up: their buildings are frozen
 ## A park day ended with this average guest mood.
 func note_day(mood: float) -> void:
 	good_day = good_day or mood >= MOOD
+
+## A thief we sent got away from `host`'s park: the notice is owed (once; never again after it was seen).
+func escaped(host: String) -> void:
+	if not got_away:
+		got_away_pending = host
+
+## The player closed the notice: now it counts.
+func seen_escape() -> void:
+	if got_away_pending != "":
+		got_away = true
+		got_away_pending = ""
 
 ## Gate condition `i` (index into GATE) is met.
 func gate(i: int, map: ParkMap) -> bool:
@@ -237,13 +249,14 @@ func _builds(t: String, id: String, bought: bool) -> bool:
 	return false
 
 func state() -> Dictionary:
-	return {"got_away": got_away, "caught": caught, "good_day": good_day, "opened": opened, "themes": themes.duplicate(),
+	return {"got_away": got_away, "got_away_pending": got_away_pending, "caught": caught, "good_day": good_day, "opened": opened, "themes": themes.duplicate(),
 		"tiers": tiers.duplicate(), "owned": owned.duplicate(true), "dropped": dropped.duplicate()}
 
 ## A tree from state(); unknown themes and nodes are dropped, so an older or newer save still loads.
 static func of(d: Dictionary) -> ParkTree:
 	var p := ParkTree.new()
 	p.got_away = d.get("got_away", false) == true
+	p.got_away_pending = str(d.get("got_away_pending", ""))
 	p.caught = d.get("caught", false) == true
 	p.good_day = d.get("good_day", false) == true
 	p.opened = d.get("opened", false) == true
