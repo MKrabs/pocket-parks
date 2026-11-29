@@ -323,6 +323,7 @@ func _process(delta: float) -> void:
 	if visiting:
 		_visit_zoo.show_wrecked((net.visit_sim.closed if net.visit_sim else {}) if live else visits[0]["sim"].closed)
 		visit_panel.show_ledger(_inside(), sim.money)
+		sim.tree.got_away = sim.tree.got_away or net.visit_ledger.get("got_away", false) == true  # a real host's ledger
 		visit_panel.show_crimes(here().crimes_for(net.player) if here() else [])
 		var days := _banned()
 		if days > 0 and not _ban_told:
@@ -449,6 +450,7 @@ func step_world() -> void:
 		_collect(v)
 		_learn(vs.blueprints.get(Visit.ME, []) + vs.blueprints.get(net.player, []))
 		var t := vs.sent_by(Visit.ME)
+		sim.tree.got_away = sim.tree.got_away or t["got_away"]
 		if not (visiting and not live and v == visits[0]) and t["guests"] + t["hidden"] + t["wanted"] == 0:
 			visits.erase(v)  # left behind and nobody of ours is inside any more
 

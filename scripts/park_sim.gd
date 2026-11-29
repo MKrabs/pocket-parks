@@ -112,6 +112,8 @@ var avatars: Array[Dictionary] = []  # player characters, not guests (no spendin
 var blacklist: Dictionary = {}       # player name -> in-game days left (counts down in new_day)
 var ban_days := BAN_DAYS             # the host's default ban for guard catches
 var _map: ParkMap
+var tree := ParkTree.new()  # the park tree (saved with the park): day ends and catches feed it, update() once a second
+var got_away: Dictionary = {}       # sender -> true once a thief it sent left with loot (sent_by tells the sender)
 
 var _rng := RandomNumberGenerator.new()
 var _astar := AStarGrid2D.new()
@@ -138,6 +140,7 @@ func _init(map: ParkMap, seed_value: int) -> void:
 
 ## Pick up map changes mid-day: rebuild the path graph and targets, re-route everyone already walking.
 func load_map(map: ParkMap) -> void:
+	tree.update(map)
 	var old_origins: Array = _targets.map(func(t: Dictionary) -> Vector2i: return t["origin"])
 	_load(map)
 	if _entrance.x < 0:
@@ -356,6 +359,8 @@ func step() -> void:
 	if tick >= DAY_TICKS:
 		return
 	tick += 1
+	if tick % TPS == 0:
+		tree.update(_map)
 	for o: Vector2i in closed.keys():
 		if closed[o] <= tick:
 			closed.erase(o)
@@ -382,6 +387,7 @@ func step() -> void:
 		for s in staff:
 			_wages += stat(s, "wage")
 		money -= _wages
+		tree.note_day(day_report()["happiness"])
 
 ## Let guests in (docs/design/game.md → First start: goal 4, Open the gate).
 func open_park() -> void:
@@ -461,7 +467,7 @@ func send_paid(kind: String, sender: String, level: int) -> bool:
 ## plus earned (guest share, loot, wrongful-arrest pay, not counting send prices), fines paid and its send limit.
 func sent_by(sender: String) -> Dictionary:
 	var out := {"guests": 0, "hidden": 0, "wanted": 0, "fines": fined.get(sender, 0), "limit": send_limit(sender),
-		"banned": blacklist.get(sender, 0)}
+		"banned": blacklist.get(sender, 0), "got_away": got_away.has(sender)}
 	out["earned"] = ledger.get(sender, 0) + out["fines"] + charged.get(sender, 0)
 	var people: Array = _gate.map(func(p: Array) -> Dictionary: return {"kind": p[0], "sender": p[1], "wanted": false})
 	for g in people + guests:
@@ -491,6 +497,8 @@ func _settle(g: Dictionary) -> void:
 	var owed: int = int(g["spent"] * GUEST_SHARE) if g["kind"] == "guest" else g["loot"]
 	money -= owed if g["kind"] == "guest" else 0  # loot already left the host's money at the theft
 	ledger[sender] = ledger.get(sender, 0) + owed
+	if g["kind"] == "thief" and g["loot"] > 0:
+		got_away[sender] = true
 	if not g["spied"].is_empty():
 		blueprints[sender] = blueprints.get(sender, []) + g["spied"]
 
@@ -827,6 +835,7 @@ func _wrongful(g: Dictionary) -> Dictionary:
 ## Caught with evidence: the sender is fined BASE_FINE × crimes, the loot goes back to the host.
 func _arrest(g: Dictionary, guard := -1) -> Dictionary:
 	var fine: int = BASE_FINE[g["kind"]] * g["crimes"]
+	tree.caught = true
 	money += fine + g["loot"]
 	arrests.append({"tick": tick, "pos": g["pos"], "guard": guard, "amount": fine + g["loot"], "wrongful": false})
 	if g["sender"] != "":
