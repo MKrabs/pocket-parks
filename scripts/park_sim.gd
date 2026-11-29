@@ -377,7 +377,7 @@ func step() -> void:
 			_gone += 1
 			if g["kind"] == "guest" and g["visits"] > 0 and g["mood"] >= ParkLevel.HAPPY:
 				xp += ParkLevel.XP_HAPPY
-			_settle(g)
+			_settle(g, true)
 		else:
 			stay.append(g)
 	guests = stay
@@ -490,14 +490,15 @@ func _spawn(kind := "guest", sender := "") -> void:
 	_pick(g)
 
 ## Left through the gate (or still inside at new_day): the sender gets its guest share, or the actor's loot and blueprints.
-func _settle(g: Dictionary) -> void:
+## Only a sent thief walking out the gate (`gate`) with loot counts as got_away; not at new_day, not an avatar.
+func _settle(g: Dictionary, gate := false) -> void:
 	var sender: String = g["sender"]
 	if sender == "":
 		return
 	var owed: int = int(g["spent"] * GUEST_SHARE) if g["kind"] == "guest" else g["loot"]
 	money -= owed if g["kind"] == "guest" else 0  # loot already left the host's money at the theft
 	ledger[sender] = ledger.get(sender, 0) + owed
-	if g["kind"] == "thief" and g["loot"] > 0:
+	if gate and g["kind"] == "thief" and g["loot"] > 0:
 		got_away[sender] = true
 	if not g["spied"].is_empty():
 		blueprints[sender] = blueprints.get(sender, []) + g["spied"]

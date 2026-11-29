@@ -1,6 +1,6 @@
 extends SceneTree
-# The park tree fed by the sim: day end notes the mood, a sent thief's loot getting home sets got_away (on the
-# sender's side through sent_by), a catch by guard or accusation sets caught, and the tree survives a save.
+# The park tree fed by the sim: day end notes the mood, a sent thief walking out the gate with loot sets got_away
+# (on the sender's side through sent_by), a catch by guard or accusation sets caught, and the tree survives a save.
 
 var failed := false
 func ok(cond: bool, msg: String) -> void:
@@ -32,32 +32,56 @@ func find(sim: ParkSim, kind: String) -> Dictionary:
 	return {}
 
 func _init() -> void:
-	# Day end: the average mood goes to note_day.
+	# Day end: the average mood goes to note_day (fails if day end never calls it).
 	var sim := quiet(1)
-	sim.send("guest", "g")
-	while sim.tick < ParkSim.DAY_TICKS:
-		sim.step()
-	ok(sim.tree.good_day == (sim.day_report()["happiness"] >= ParkTree.MOOD), "day end notes the mood")
-	sim = quiet(1)
-	sim.tree.note_day(0.0)
 	sim._gone = 1
 	sim._gone_mood = 90.0
 	sim.tick = ParkSim.DAY_TICKS - 1
+	ok(not sim.tree.good_day, "no good day before the day ends")
 	sim.step()
-	ok(sim.tree.good_day, "a 90-mood day opens gate 3")
+	ok(sim.tree.good_day, "a 90-mood day end opens gate 3")
+	sim = quiet(1)
+	sim._gone = 1
+	sim._gone_mood = 10.0
+	sim.tick = ParkSim.DAY_TICKS - 1
+	sim.step()
+	ok(not sim.tree.good_day, "a 10-mood day end doesn't")
 
-	# A thief that leaves with loot: the host's sent_by tells its sender, the host's own tree isn't touched.
+	# A sent thief walking out the gate with loot: the host's sent_by tells its sender, the host's own tree isn't touched.
 	var got := false
 	for s in 20:
 		sim = quiet(2 + s)
 		sim.send("thief", "a")
 		while sim.tick < ParkSim.DAY_TICKS and not sim.sent_by("a")["got_away"]:
 			sim.step()
-		sim.new_day()  # a thief still inside at closing goes home with its loot too
-		if sim.ledger.get("a", 0) > 0:
-			got = sim.sent_by("a")["got_away"] and not sim.sent_by("b")["got_away"] and not sim.tree.got_away
+		if sim.sent_by("a")["got_away"]:
+			got = sim.ledger.get("a", 0) > 0 and not sim.sent_by("b")["got_away"] and not sim.tree.got_away
 			break
-	ok(got, "a thief home with loot sets got_away for its sender")
+	ok(got, "a thief out the gate with loot sets got_away for its sender")
+
+	# A thief still inside with loot when the day ends doesn't count.
+	var inside := false
+	for s in 40:
+		sim = quiet(100 + s)
+		sim.send("thief", "a")
+		while sim.tick < ParkSim.DAY_TICKS and (find(sim, "thief").is_empty() or find(sim, "thief")["loot"] == 0):
+			sim.step()
+		if not find(sim, "thief").is_empty() and find(sim, "thief")["loot"] > 0 and not sim.sent_by("a")["got_away"]:
+			sim.new_day()
+			inside = sim.ledger.get("a", 0) > 0 and not sim.sent_by("a")["got_away"]
+			break
+	ok(inside, "a thief still inside at day end gets its loot home but doesn't count as got_away")
+
+	# Your own avatar stealing and walking out doesn't count.
+	sim = quiet(4)
+	sim.join_avatar("me", Palette.CREAM)
+	var a := sim.avatar("me")
+	a["kind"] = "thief"
+	a["loot"] = 30
+	a["cell"] = sim._entrance
+	sim.step_avatars()
+	ok(sim.ledger.get("me", 0) == 30 and not sim.sent_by("me")["got_away"], "an avatar's own theft isn't got_away")
+
 	sim = quiet(3)
 	sim.send("guest", "a")
 	while sim.tick < ParkSim.DAY_TICKS:
