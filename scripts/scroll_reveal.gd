@@ -2,7 +2,7 @@ class_name ScrollReveal
 extends Control
 # A parchment scroll that opens over any content: closed (rollers together) it rises from the bottom centre to the
 # screen centre with a small spring overshoot; from the top of the overshoot the rollers part sideways and reveal the
-# content, which shows only between them. Close is the same, reversed. Chapter ribbons unroll out of the left roller as it parts.
+# content, which shows only between them. Close is the same, reversed. Chapter ribbons unroll rightwards off the left roller's inner side, over the content.
 # Timing is the pure `at()`; everything else reads it.
 
 signal opened
@@ -13,18 +13,19 @@ signal tab_pressed(i: int)
 const RISE := 0.3  # s, bottom → top of the overshoot
 const PART := 0.4  # s, rollers part while the spring settles
 const OVERSHOOT := 0.03  # of the rise distance
-const SHEET_W := 0.76  # open sheet, share of the screen width (ribbons need the rest on the left)
-const SHEET_H := 0.84  # share of the screen height
+const SHEET_W := 0.80  # open sheet, share of the screen width
+const SHEET_H := 0.85  # 0.86 leaves the top finial ~1 px from the edge at the overshoot (720p)  # share of the screen height
 const ROLLER_W := 30.0
 const CAP := 28.0  # turned end (collar, neck, ball) sticks out this far past the sheet
 const MARGIN := 16.0  # parchment band above and below the content
-const RIB_LEN := 96.0  # how far a ribbon hangs out left of the roller when fully unrolled
+const RIB_LEN := 96.0  # how far a ribbon reaches over the sheet from the left roller when fully unrolled
 const RIB_H := 32.0
 const RIB_GAP := 8.0
 const RIB_CURRENT := 12.0  # the current chapter's ribbon hangs out this much further
 const RIB_COLORS := [Palette.CLAY, Palette.SKY, Palette.MOSS, Palette.BUTTER]
 
 var content: Control
+var _back := Control.new()  # parchment, drawn behind the content
 var _clip := Control.new()
 var _t := 0.0
 var _opening := false
@@ -50,6 +51,12 @@ static func at(t: float, opening: bool) -> Dictionary:
 func _ready() -> void:
 	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	resized.connect(_layout)
+	# both layers sit behind this control's own _draw, so ribbons and rollers paint over the content
+	_back.show_behind_parent = true
+	_back.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_back.draw.connect(_draw_parchment)
+	add_child(_back)
+	_clip.show_behind_parent = true
 	_clip.clip_contents = true
 	_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_clip)
@@ -115,6 +122,8 @@ func _layout() -> void:
 	_clip.size = Vector2(e.y - e.x, s.y - 2.0 * MARGIN)
 	content.size = Vector2(s.x, s.y - 2.0 * MARGIN)
 	content.position = Vector2(c.x - s.x / 2.0 - e.x, 0.0)  # content stays put; the rollers uncover it
+	_back.size = size
+	_back.queue_redraw()
 	queue_redraw()
 
 func set_tabs(labels: Array, crowned: Array, current: int) -> void:
@@ -123,13 +132,13 @@ func set_tabs(labels: Array, crowned: Array, current: int) -> void:
 	_current = current
 	queue_redraw()
 
-## The visible part of ribbon `i`, stacked bottom-up: it unrolls out of the left roller as the rollers part.
+## The visible part of ribbon `i`, stacked bottom-up: it unrolls rightwards off the left roller as the rollers part.
 func _ribbon(i: int) -> Rect2:
 	var c := _centre()
-	var right := inner_edges().x - ROLLER_W
+	var left := inner_edges().x
 	var w := (RIB_LEN + (RIB_CURRENT if i == _current else 0.0)) * float(_state().gap)
 	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP)
-	return Rect2(right - w, bottom - RIB_H, w, RIB_H)
+	return Rect2(left, bottom - RIB_H, w, RIB_H)
 
 func tab_at(p: Vector2) -> int:
 	for i in _labels.size():
@@ -144,20 +153,27 @@ func _gui_input(event: InputEvent) -> void:
 			tab_pressed.emit(i)
 			accept_event()
 
+## Parchment behind the content, curling darker into each roller.
+func _draw_parchment() -> void:
+	var s := _sheet()
+	var e := inner_edges()
+	if e.y <= e.x:
+		return
+	var top := _centre().y - s.y / 2.0
+	var shadow := Palette.INK
+	shadow.a = 0.14
+	_back.draw_rect(Rect2(e.x, top + 8.0, e.y - e.x, s.y), shadow)
+	_back.draw_rect(Rect2(e.x, top, e.y - e.x, s.y), Palette.SAND)
+	var curl := minf(12.0, (e.y - e.x) / 2.0)
+	_back.draw_rect(Rect2(e.x, top, curl, s.y), Palette.shade(Palette.SAND, 0.12))
+	_back.draw_rect(Rect2(e.y - curl, top, curl, s.y), Palette.shade(Palette.SAND, 0.12))
+
 func _draw() -> void:
 	var c := _centre()
 	var s := _sheet()
 	var e := inner_edges()
-	var top := c.y - s.y / 2.0
 	var shadow := Palette.INK
 	shadow.a = 0.14
-	# parchment (behind the content), curling darker into each roller
-	if e.y > e.x:
-		draw_rect(Rect2(e.x, top + 8.0, e.y - e.x, s.y), shadow)
-		draw_rect(Rect2(e.x, top, e.y - e.x, s.y), Palette.SAND)
-		var curl := minf(12.0, (e.y - e.x) / 2.0)
-		draw_rect(Rect2(e.x, top, curl, s.y), Palette.shade(Palette.SAND, 0.12))
-		draw_rect(Rect2(e.y - curl, top, curl, s.y), Palette.shade(Palette.SAND, 0.12))
 	for i in _labels.size():
 		_draw_ribbon(i)
 	_draw_roller(e.x - ROLLER_W / 2.0, c.y, s.y, shadow)
@@ -190,21 +206,22 @@ func _roller_silhouette(c: Vector2, h: float, col: Color) -> void:
 
 func _draw_ribbon(i: int) -> void:
 	var r := _ribbon(i)
-	r.size.x += ROLLER_W / 2.0  # the root stays wound inside the roller
+	r.position.x -= ROLLER_W / 2.0  # the root stays wound inside the roller
+	r.size.x += ROLLER_W / 2.0
 	var crowned: bool = i < _crowned.size() and _crowned[i]
 	var col: Color = Palette.STONE if crowned else RIB_COLORS[i % RIB_COLORS.size()]
-	var l := r.position.x
+	var rx := r.end.x
 	var mid := r.position.y + RIB_H / 2.0
 	var notch := minf(10.0, r.size.x)
-	var tail := PackedVector2Array([Vector2(l, r.position.y), r.position + Vector2(r.size.x, 0), r.end,
-		Vector2(l, r.end.y), Vector2(l + notch, mid)])
+	var tail := PackedVector2Array([r.position, Vector2(rx, r.position.y), Vector2(rx - notch, mid), Vector2(rx, r.end.y),
+		Vector2(r.position.x, r.end.y)])
 	draw_colored_polygon(tail, col)
-	draw_rect(Rect2(l + notch, r.end.y - 5.0, r.size.x - notch, 5.0), Palette.shade(col, 0.12))  # soft underside
+	draw_rect(Rect2(r.position.x, r.end.y - 5.0, r.size.x - notch, 5.0), Palette.shade(col, 0.12))  # soft underside
 	var ink := Palette.INK
 	ink.a = clampf((float(_state().gap) - 0.75) / 0.25, 0.0, 1.0)  # the label shows once it has unrolled
 	if ink.a <= 0.0:
 		return
-	var x := l + 16.0
+	var x := r.position.x + ROLLER_W / 2.0 + 10.0
 	if crowned:
 		var b := Vector2(x, mid + 6.0)
 		var cc := Palette.shade(Palette.STONE, 0.35)

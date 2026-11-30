@@ -35,16 +35,20 @@ func _init() -> void:
 	s.open()
 	s.step(0.0)
 	var low := s._centre().y + 720 * ScrollReveal.SHEET_H / 2.0 - 40.0 - ScrollReveal.RIB_H / 2.0
-	ok(s.tab_at(Vector2(s.inner_edges().x - ScrollReveal.ROLLER_W - 5.0, low)) == -1, "closed: ribbons still rolled in")
+	ok(s.tab_at(Vector2(s.inner_edges().x + 5.0, low)) == -1, "closed: ribbons still rolled in")
 	s.step(ScrollReveal.RISE + ScrollReveal.PART * 0.5)
-	ok(s.tab_at(Vector2(s._ribbon(0).position.x - 2.0, s._ribbon(0).get_center().y)) == -1, "half open: only the unrolled part hits")
+	var half := s._ribbon(0)
+	ok(half.size.x > 0.0 and half.size.x < ScrollReveal.RIB_LEN, "half open: ribbon partly unrolled")
+	ok(s.tab_at(Vector2(half.end.x + 2.0, half.get_center().y)) == -1, "half open: only the unrolled part hits")
+	ok(s.tab_at(Vector2(half.end.x - 2.0, half.get_center().y)) == 0, "half open: the unrolled part hits")
 	s.step(10.0)
 	var edges := s.inner_edges()
 	ok(is_equal_approx(edges.y - edges.x, 1280 * ScrollReveal.SHEET_W), "open: rollers a sheet apart")
-	var x := edges.x - ScrollReveal.ROLLER_W - 20.0
+	var x := edges.x + 20.0
 	var y0 := 360.0 + 720 * ScrollReveal.SHEET_H / 2.0 - 40.0 - ScrollReveal.RIB_H / 2.0
 	ok(s.tab_at(Vector2(x, y0)) == 0, "bottom ribbon is tab 0")
 	ok(s.tab_at(Vector2(x, y0 - ScrollReveal.RIB_H - ScrollReveal.RIB_GAP)) == 1, "next one up is tab 1")
+	ok(s.tab_at(Vector2(edges.x + ScrollReveal.RIB_LEN + ScrollReveal.RIB_CURRENT + 5.0, y0)) == -1, "past the ribbon end is no tab")
 	ok(s.tab_at(Vector2(640, 360)) == -1, "the sheet is no tab")
 	var got := [-1]
 	s.tab_pressed.connect(func(i: int) -> void: got[0] = i)
