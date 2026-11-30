@@ -32,7 +32,9 @@ def load(path):
 
 def save(meta, body):
     lines = ["---"] + [f"{k}: {', '.join(meta[k]) if k == 'deps' else meta.get(k, '')}" for k in FIELDS]
-    (ROOT / f"{meta['id']}.md").write_text("\n".join(lines) + "\n---\n" + body)
+    tmp = ROOT / f".{meta['id']}.tmp"  # write then rename: readers (board -w) never see a half-written ticket
+    tmp.write_text("\n".join(lines) + "\n---\n" + body)
+    os.replace(tmp, ROOT / f"{meta['id']}.md")
 
 
 def all_tickets():
@@ -241,7 +243,12 @@ def main(argv):
         while True:
             if "-w" in a:
                 os.system("clear")
-            board()
+            try:
+                board()
+            except Exception as e:  # the wall's board pane must not die on a bad read; next tick retries
+                if "-w" not in a:
+                    raise
+                print(f"board: {e!r}, retrying")
             if "-w" not in a:
                 return 0
             time.sleep(3)
