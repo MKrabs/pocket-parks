@@ -73,6 +73,7 @@ func _ready() -> void:
 	_card.add_child(col)
 	add_child(_card)
 	_card.hide()
+	Hud.modal(_card, _card.hide)
 
 func is_open() -> bool:
 	return _card.visible

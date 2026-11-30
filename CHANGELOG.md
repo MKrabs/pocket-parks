@@ -65,6 +65,12 @@ and the game shows the latest entry in its "What's new" card.
   you name it.
 - **Lag:** the game no longer freezes for a second or so every two seconds on computers with several network
   connections (finding nearby parks waited on them), and busy parks with litter around stutter less.
+- **Clicking outside a popup closes it:** a pinned goal's card, the park-name card, What's new and Level up close
+  when you click beside them, and that click no longer also selects something on the map. While one is open, nothing
+  in the park behind it lights up under the mouse. A building's card stays out of the way: click another building and
+  the card switches to it, click empty ground and it closes.
+- Buttons on a pinned goal's card (Claim, Open the gate, ...) sometimes ignored a click: the card rebuilt itself every
+  second, swapping the button out under the mouse. It now only changes when something on it does.
 ### Fixed
 - Cards, bars and buttons now own the mouse: scrolling a card no longer zooms the map at its ends, and hovering a
   panel no longer shows tooltips or highlights of the buildings behind it.

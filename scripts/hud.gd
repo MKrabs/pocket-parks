@@ -244,10 +244,12 @@ func _ready() -> void:
 	_level_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lc.add_child(_level_title)
 	lc.add_child(_level_text)
-	lc.add_child(_button("Nice", func() -> void: Motion.vanish(level_card, false).finished.connect(level_card.hide)))
+	var nice := func() -> void: Motion.vanish(level_card, false).finished.connect(level_card.hide)
+	lc.add_child(_button("Nice", nice))
 	level_card.add_child(lc)
 	add_child(level_card)
 	level_card.hide()
+	modal(level_card, nice)
 	level = ParkLevel.of(sim.xp)
 
 	var nbox := BuildBar.box(Palette.CREAM, 20)
@@ -267,6 +269,7 @@ func _ready() -> void:
 	new_card.add_child(nc)
 	add_child(new_card)
 	new_card.hide()
+	modal(new_card, new_card.hide)
 
 func _process(delta: float) -> void:
 	_time += delta
@@ -379,6 +382,25 @@ func _open_names(open: bool) -> void:
 	_here_label.text = ", ".join(visitors.map(func(p: Array) -> String: return p[0])) if open \
 		else "%d visiting" % visitors.size()
 
+## Click-outside rule for a card or popup: a clear full-screen layer just behind `card` (already in the tree), shown
+## while the card is. A left or right click on it calls `close` and goes no further, and the world under it gets no
+## hover (it is the hovered control). Wheel and drags pass on: the camera stays usable.
+static func modal(card: Control, close: Callable) -> Control:
+	var back := Control.new()
+	back.mouse_filter = Control.MOUSE_FILTER_PASS
+	back.set_meta("backdrop", true)
+	back.gui_input.connect(func(e: InputEvent) -> void:
+		var mb := e as InputEventMouseButton
+		if mb and mb.pressed and mb.button_index in [MOUSE_BUTTON_LEFT, MOUSE_BUTTON_RIGHT]:
+			back.accept_event()
+			close.call())
+	card.add_sibling(back)
+	card.get_parent().move_child(back, card.get_index())
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	back.visible = card.visible
+	card.visibility_changed.connect(func() -> void: back.visible = card.visible)
+	return back
+
 ## A small colour dot for a person (presence).
 static func dot(c: Color) -> Control:
 	var d := Control.new()
@@ -432,6 +454,7 @@ func open_whats_new() -> void:
 		col.add_child(nice)
 		whats_new.add_child(col)
 		add_child(whats_new)
+		modal(whats_new, whats_new.hide)
 	whats_new.modulate.a = 1.0
 	whats_new.show()
 	whats_new.reset_size()
