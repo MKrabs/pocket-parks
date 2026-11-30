@@ -33,6 +33,11 @@ func _init() -> void:
 	root.add_child(s)
 	s.set_tabs(["A", "B", "C"], [false, true, false], 0)
 	s.open()
+	s.step(0.0)
+	var low := s._centre().y + 720 * ScrollReveal.SHEET_H / 2.0 - 40.0 - ScrollReveal.RIB_H / 2.0
+	ok(s.tab_at(Vector2(s.inner_edges().x - ScrollReveal.ROLLER_W - 5.0, low)) == -1, "closed: ribbons still rolled in")
+	s.step(ScrollReveal.RISE + ScrollReveal.PART * 0.5)
+	ok(s.tab_at(Vector2(s._ribbon(0).position.x - 2.0, s._ribbon(0).get_center().y)) == -1, "half open: only the unrolled part hits")
 	s.step(10.0)
 	var edges := s.inner_edges()
 	ok(is_equal_approx(edges.y - edges.x, 1280 * ScrollReveal.SHEET_W), "open: rollers a sheet apart")
