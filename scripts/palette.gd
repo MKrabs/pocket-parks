@@ -19,6 +19,11 @@ const CORAL := Color("#E9A99C")     # warnings, invalid placement
 const SKY := Color("#B9CFE6")       # selection, hover
 const CLOUD := Color("#FBF7EF")     # cloud puffs (warm off-white)
 const CLOUD_SHADOW := Color("#E7DFD3")  # underside of a puff
+# The park tree's night sky (StarMap): soft, not black.
+const DEEP_NIGHT := Color("#1F2840")  # the sky away from the centre
+const NIGHT := Color("#33405F")       # the glow around the centre
+const STAR := Color("#F5F1E6")        # stars (drawn at partial alpha)
+const STAR_LINE := Color("#9FB6D8")   # background constellations: faint, cool
 # Animals (Animals.ALL): one body colour each, soft enough to sit with the rest.
 const OTTER := Color("#A88A70")
 const CAPYBARA := Color("#C9A27A")
