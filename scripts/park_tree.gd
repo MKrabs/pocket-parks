@@ -27,7 +27,7 @@ const DATA := {
 			"gets": [{"type": "points", "n": 1}], "icon": "gate", "badge": "point"},
 		"start_tree": {"parents": ["start_open"], "quests": [{"text": "Plant a tree beside a path", "kind": "goal", "i": 4}],
 			"gets": [{"type": "build", "ids": ["fountain"]}], "icon": "tree", "badge": "fountain"},
-		"start_book": {"parents": ["start_tree"], "quests": [{"text": "Open your park book", "kind": "book"}],
+		"start_book": {"parents": ["start_tree"], "quests": [{"text": "Open the park tree", "kind": "book"}],
 			"gets": [{"type": "points", "n": 1}, {"type": "chapter", "id": "park"}, {"type": "cap", "key": "visit", "n": 1}],
 			"icon": "ribbon", "badge": "point"},
 	},
@@ -220,7 +220,7 @@ const ZOO_HABITATS := ["habitat", "habitat_wall", "habitat_glass", "habitat_net"
 const FEST_FOOD := ["fest_truck", "fest_lemon", "fest_floss", "fest_taco", "fest_hall", "fest_juice", "fest_tea", "fest_waffle", "fest_cake"]
 const NAMES := {
 	"start_gate": "Repair the gate", "start_path": "Connect the path", "start_snack": "A snack cart", "start_open": "Open the gate",
-	"start_tree": "A tree by the path", "start_book": "Your park book",
+	"start_tree": "A tree by the path", "start_book": "Open the park tree",
 	"park_lv2": "Building level 2", "park_shed2": "2nd builder shed", "park_spec": "Specialties", "park_lv3": "Building level 3",
 	"park_shed3": "3rd builder shed", "park_spec2": "2nd specialty", "park_shed4": "4th builder shed",
 	"park_plot1": "Land plot 1", "park_plot2": "Land plot 2", "park_plot3": "Land plot 3", "park_plot4": "Land plot 4",

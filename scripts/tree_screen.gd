@@ -160,7 +160,7 @@ func toggle() -> void:
 ## Open on chapter `ch` (default: where a queued claim waits, else the newest chapter).
 func open(ch := "", keep_card := false) -> void:
 	map.process_mode = Node.PROCESS_MODE_INHERIT
-	sim.tree.note("book", 1)  # "Open your park book" (ch. 1)
+	sim.tree.note("book", 1)  # "Open the park tree" (ch. 1)
 	if not keep_card:
 		_close_card()
 	if ch == "":
