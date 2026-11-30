@@ -16,7 +16,15 @@ and the game shows the latest entry in its "What's new" card.
   Existing parks are not affected.
 - When a thief you sent gets away from a friend's park (even after you left), a picture tells you once you're back
   home: "Your thief got away from …'s park!". It counts for your park tree once you close it.
+- Building levels, builder sheds, specialties, land plots, bigger stand sizes, the later habitat fences and most
+  animals now open in the park tree instead of with your park level. Each level-up gives a park point to spend there.
+  Parks saved before the tree start it fresh.
 ### Added
+- **The park tree:** click the ✦ next to your park name (or press P). A scroll rolls open onto a night sky full of
+  stars: your goals, missions and things to buy, joined into constellations around your park points. Drag and zoom
+  to look around, click a star for its card (what it gives, what it needs), and claim it once it glows. Chapters hang
+  as ribbons on the left: A fresh start, Your park, and the themes you pick. A theme can be dropped from its first
+  star: its points come back and its buildings freeze.
 - **Your first catch plays as a slow-motion scene:** as a guard closes in, the park slows and the camera zooms in on
   the chase. At the catch everything freezes mid-shout (or mid-"!", or with the stolen bills in the air). The rest of
   the park fades so the guard, the troublemaker and the building stand out, and a comic panel fills the other half of

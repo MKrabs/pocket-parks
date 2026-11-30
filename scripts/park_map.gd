@@ -20,6 +20,7 @@ var bought := 0  # plots bought beyond the start area
 # Painted habitats (docs/design/game.md → Habitats): origin (its smallest cell) -> {cells, fence, animal, items}.
 # Each is also a building: buildings[origin] = its fence's habitat id, occupied[cell] = origin for every cell.
 var habitats: Dictionary = {}
+var tree: ParkTree  # what may be built, upgraded and bought (ParkSim sets its tree here); null = no limits (bot parks)
 const HABITAT_MIN := 4
 const DIRS: Array[Vector2i] = [Vector2i(1, 0), Vector2i(-1, 0), Vector2i(0, 1), Vector2i(0, -1)]
 
@@ -47,9 +48,13 @@ func buyable(plot: Vector2i) -> bool:
 func plot_price() -> int:
 	return PLOT_PRICE * (bought + 1)
 
-## Park level another plot waits for, or 0 if you may buy one now (-1: no more ever).
+## A capability from the park tree (building_level, sheds, specialties, plots, variants); no tree = no limit.
+func cap(key: String) -> int:
+	return tree.cap(key) if tree else 99
+
+## 0 if you may buy another plot now, 1 if it waits for the park tree, -1 if there are no more ever.
 func plot_needs() -> int:
-	return 0 if bought < ParkLevel.cap("plots", park_level()) else ParkLevel.needed("plots", bought + 1)
+	return 0 if bought < cap("plots") else (1 if bought < 5 else -1)
 
 func can_buy(plot: Vector2i) -> bool:
 	return buyable(plot) and money >= plot_price() and plot_needs() == 0
@@ -65,24 +70,29 @@ func buy(plot: Vector2i) -> bool:
 func park_level() -> int:
 	return ParkLevel.of(xp)
 
-## Park level a new building `id` waits for (more builder sheds), or 0 if it may be placed.
+## 0 if a new building `id` may be placed, 1 if it waits for more builder sheds in the park tree, -1 if never.
 func shed_needs(id: String) -> int:
 	if Buildings.get_def(id)["role"] != "staff":
 		return 0
 	var n := buildings.values().filter(func(b: String) -> bool: return Buildings.get_def(b)["role"] == "staff").size()
-	return 0 if n < ParkLevel.cap("sheds", park_level()) else ParkLevel.needed("sheds", n + 1)
+	return 0 if n < cap("sheds") else (1 if n < 4 else -1)
 
-## Park level building `id` (a fence style, a size variant) waits for, or 0 if it's open.
+## 1 if building `id` (a gated fence style, a size variant) waits for the park tree, 0 if it's open.
 func opens_at(id: String) -> int:
-	var lv := ParkLevel.building_opens(id)
-	return 0 if lv <= park_level() else lv
+	if Buildings.get_def(id).has("habitat"):
+		return 1 if tree and ParkLevel.opens("fences", Buildings.get_def(id)["habitat"]) > 1 and not tree.gives("build", id) else 0
+	return 1 if Buildings.family(id).find(id) > cap("variants") else 0
+
+## Animal `a` waits for the park tree (one the old levels gated, not yet got from a theme node).
+func animal_locked(a: String) -> bool:
+	return tree != null and ParkLevel.opens("animals", a) > 1 and not tree.gives("animal", a)
 
 func specs(shed: Vector2i) -> Array:
 	return specialties.get(shed, [])
 
 ## Specialties the builder at `shed` may show: the ones it has, plus the active theme's while a slot is free. Never locked ones.
 func spec_choices(shed: Vector2i) -> Array:
-	var free := specs(shed).size() < ParkLevel.cap("specialties", park_level())
+	var free := specs(shed).size() < cap("specialties")
 	var offered := Specialties.for_theme(Buildings.active)
 	return Specialties.ALL.keys().filter(func(s: String) -> bool: return s in specs(shed) or (free and s in offered))
 
@@ -332,8 +342,8 @@ func animal_block(o: Vector2i, a: String) -> String:
 	var h: Dictionary = habitats.get(o, {})
 	if h.is_empty() or not a in Animals.picker(h["fence"]):
 		return "Not for this fence"
-	if ParkLevel.opens("animals", a) > park_level():
-		return "Unlocks at park level %d" % ParkLevel.opens("animals", a)
+	if animal_locked(a):
+		return "Unlocks in the park tree"
 	if h["animal"] != "" and h["animal"] != a and h.get("count", 0) > 0:
 		return "This habitat has %ss" % Animals.ALL[h["animal"]]["name"]
 	if h.get("count", 0) >= Animals.MAX:
@@ -344,7 +354,7 @@ func animal_block(o: Vector2i, a: String) -> String:
 
 ## The animals the habitat card offers for `fence`: its picker, unlocked ones only (locked ones come on the level-up card).
 func offer(fence: String) -> Array:
-	return Animals.picker(fence).filter(func(a: String) -> bool: return ParkLevel.opens("animals", a) <= park_level())
+	return Animals.picker(fence).filter(func(a: String) -> bool: return not animal_locked(a))
 
 ## Buy one animal `a` into habitat `o`. False if animal_block says no.
 func buy_animal(o: Vector2i, a: String) -> bool:
@@ -397,11 +407,9 @@ func upgrade_cost(origin: Vector2i) -> int:
 		return -1
 	return Buildings.get_def(buildings[origin])["cost"] * level(origin)
 
-## Park level the next upgrade waits for, or 0 if the park level already allows it.
+## 1 if the next upgrade waits for the park tree, 0 if the tree already allows it.
 func upgrade_needs(origin: Vector2i) -> int:
-	if level(origin) < ParkLevel.cap("building_level", park_level()):
-		return 0
-	return ParkLevel.needed("building_level", level(origin) + 1)
+	return 0 if level(origin) < cap("building_level") else 1
 
 func can_upgrade(origin: Vector2i) -> bool:
 	var c := upgrade_cost(origin)

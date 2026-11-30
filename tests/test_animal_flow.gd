@@ -9,11 +9,12 @@ func ok(cond: bool, msg: String) -> void:
 
 func _init() -> void:
 	var m := ParkMap.new()
-	ok(not "platypus" in m.offer("glass") and not "capybara" in m.offer("glass"), "level 1: locked water animals not offered: %s" % [m.offer("glass")])
+	m.tree = ParkTree.new()
+	ok(not "platypus" in m.offer("glass") and not "capybara" in m.offer("glass"), "a new tree: locked water animals not offered: %s" % [m.offer("glass")])
 	for a: String in m.offer("glass"):
-		ok(ParkLevel.opens("animals", a) <= 1, a + " is unlocked")
-	m.xp = ParkLevel.THRESHOLDS[-1]
-	ok(m.offer("glass") == Animals.picker("glass"), "top level: the whole fence offer")
+		ok(not m.animal_locked(a), a + " is unlocked")
+	m.tree.claimed.append_array(["zoo_habitat", "zoo_glass"])
+	ok(m.offer("glass") == Animals.picker("glass"), "with the zoo's nodes: the whole fence offer")
 
 	# A site: buying and decorating are refused until a builder has fenced it.
 	m.money = 1 << 20

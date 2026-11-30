@@ -416,6 +416,11 @@ func cap(key: String) -> int:
 				v = maxi(v, g["n"])
 	return v
 
+## A claimed node gets `type` (build, animal) with `id` among its ids.
+func gives(type: String, id: String) -> bool:
+	return claimed.any(func(n: String) -> bool:
+		return node(n)["gets"].any(func(g: Dictionary) -> bool: return g["type"] == type and id in g["ids"]))
+
 ## Park level `lv` reached: 1 ✦ for each level above 1 not noted before.
 func note_level(lv: int) -> void:
 	if lv > level:

@@ -13,7 +13,9 @@ func done() -> void:
 func park(specs: Array) -> ParkMap:
 	var m := ParkMap.new()
 	m.money = 1 << 20
-	m.xp = ParkLevel.THRESHOLDS[-1]  # room for two sheds and their specialties
+	m.tree = ParkTree.new()
+	m.tree.opened.assign(["start", "park", "zoo"])  # all of it: room for two sheds, their specialties, every fence
+	m.tree.claimed.assign(ParkTree.nodes().keys().filter(func(id: String) -> bool: return ParkTree.node(id)["chapter"] in m.tree.opened))
 	m.place("zoo_gate", Vector2i(0, 7))
 	for x in range(1, 16):
 		m.place("path", Vector2i(x, 7))

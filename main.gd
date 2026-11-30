@@ -38,6 +38,7 @@ var charm := CharmView.new()
 var toasts := CrimeToasts.new()
 var cam := IsoCamera.new()
 var transition := CloudTransition.new()
+var tree_screen := TreeScreen.new()  # the park tree: the ✦ chip by the park name, or P
 var card := InfoCard.new()
 var net := Net.new()
 var chat := ChatLog.new()
@@ -71,7 +72,15 @@ func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
 	if not k.pressed or k.echo:
 		return
-	if k.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
+	if tree_screen.is_open():  # the tree owns the keys while it's up: P or Esc closes it (Home recentres, in StarMap)
+		if k.physical_keycode == KEY_ESCAPE:
+			tree_screen.back()
+		elif k.physical_keycode == KEY_P:
+			tree_screen.close()
+		return
+	if k.physical_keycode == KEY_P and not visiting:
+		tree_screen.open()
+	elif k.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		chat.open()
 	elif k.physical_keycode == KEY_T:
 		var ts: Array = Buildings.themes().keys()
@@ -191,6 +200,11 @@ func _ready() -> void:
 	hud.visit_pressed.connect(open_picker)
 	hud.new_park.connect(new_park)
 	hud.name_pressed.connect(open_identity)
+	hud.tree_pressed.connect(func() -> void:
+		if not visiting:
+			tree_screen.toggle())
+	tree_screen.sim = sim
+	tree_screen.changed.connect(save)
 	hud.set_identity(net.park_name, IdentityCard.colour_of(net.colour))
 	hud.goal_card = goal_card
 	goal_card.open_pressed.connect(sim.open_park)
@@ -262,6 +276,7 @@ func _ready() -> void:
 		sim.tree.seen_escape()
 		save())
 	add_child(got_away)
+	add_child(tree_screen)
 
 	# centre of the board top, nudged down by half the slab depth, sized to sit between the two bars
 	cam.position = IsoGrid.project(Vector2(IsoGrid.SIZE) / 2.0 - Vector2(0.5, 0.5)) + Vector2(0, GridView.SLAB / 2)

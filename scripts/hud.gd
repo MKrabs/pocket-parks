@@ -6,6 +6,7 @@ extends CanvasLayer
 signal visit_pressed
 signal new_park  # F9's card, confirmed
 signal name_pressed  # the park name in the top-left was clicked
+signal tree_pressed  # the ✦ chip next to the park name: open the park tree
 
 const MARGIN := 16
 const SPEEDS := [0, 1, 3]
@@ -23,6 +24,9 @@ var guests := _label(18)
 var money := _label(20)
 var colour := Palette.SKY  # your colour, on the chip before the park name
 var _dot := Control.new()
+var tree_chip := Control.new()  # ✦ + how many tree nodes are claimable
+var tree_count := -1
+var _tree_in := 0.0  # s until the chip recounts
 var mood := 0  # 1 happy, 0 neutral, -1 sad (drawn as a face)
 var speed_buttons: Array[Button] = []
 var visit: Button
@@ -95,6 +99,16 @@ func _ready() -> void:
 		_dot.draw_colored_polygon(Squircle.points(c, Vector2(5.5, 5.5), 4.0, 24), colour))
 	name_row.add_child(_dot)
 	name_row.add_child(park_name)
+	tree_chip.custom_minimum_size = Vector2(52, 26)
+	tree_chip.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+	tree_chip.tooltip_text = "Park tree (P)"
+	tree_chip.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	tree_chip.draw.connect(_draw_tree_chip)
+	tree_chip.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			tree_chip.accept_event()
+			tree_pressed.emit())
+	name_row.add_child(tree_chip)
 	name_row.mouse_filter = Control.MOUSE_FILTER_STOP
 	name_row.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	name_row.gui_input.connect(func(e: InputEvent) -> void:
@@ -267,6 +281,16 @@ func _process(delta: float) -> void:
 			_bounced = _time
 			_chip.pivot_offset = _chip.size * 0.5
 			Motion.bounce(_chip)
+	_tree_in -= delta
+	if _tree_in <= 0.0:
+		_tree_in = 1.0
+		var n := TreeScreen.claimable(sim.tree)
+		if n != tree_count:
+			if n > tree_count and tree_count >= 0:
+				tree_chip.pivot_offset = tree_chip.size * 0.5
+				Motion.bounce(tree_chip)
+			tree_count = n
+			tree_chip.queue_redraw()
 	if sim.xp != _xp:
 		_xp = sim.xp
 		var lv := ParkLevel.of(sim.xp)
@@ -429,7 +453,7 @@ func _level_up(lv: int) -> void:
 	Motion.bounce(_badge)
 	_level_title.text = "Level up!"
 	var lines := ["Park level %d" % lv]
-	lines.append_array(ParkLevel.describe(lv))
+	lines.append("+1 park point: spend it in the park tree (P)")
 	_level_text.text = "\n".join(lines)
 	level_card.modulate.a = 1.0
 	level_card.show()
@@ -446,6 +470,15 @@ func coin_fly(screen: Vector2, amount: int) -> void:
 	add_child(c)
 	Motion.pop(c)
 	Motion.fly_to(c, chip if amount > 0 else screen, func() -> void: Motion.vanish(c))
+
+## The ✦ chip: a butter pill with the claimable count when something waits for a click, a quiet one otherwise.
+func _draw_tree_chip() -> void:
+	var s := tree_chip.size
+	var c := Palette.BUTTER if tree_count > 0 else Palette.shade(Palette.CREAM, 0.06)
+	tree_chip.draw_colored_polygon(Squircle.points(s * 0.5, s * 0.5, 4.0, 32), c)
+	TreeNodeView.draw_icon(tree_chip, "point", Vector2(17 if tree_count > 0 else s.x * 0.5, s.y * 0.5), 10.5, Palette.INK)
+	if tree_count > 0:
+		tree_chip.draw_string(Palette.FONT_BOLD, Vector2(31, s.y * 0.5 + 6), str(tree_count), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
 
 func _draw_badge() -> void:
 	var c := _badge.size * 0.5

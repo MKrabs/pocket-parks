@@ -157,5 +157,5 @@ func _init() -> void:
 	var back := SaveGame.restore(d, m2)
 	ok(back.tree.state() == sim.tree.state(), "the tree survives a save and load")
 	d.erase("tree")
-	ok(SaveGame.restore(d, ParkMap.new()).tree.state() == ParkTree.new().state(), "an old save without a tree loads a fresh one")
+	ok(SaveGame.restore(d, ParkMap.new()).tree.state() == ParkTree.new().state(), "an old save without a tree starts it fresh")
 	done()

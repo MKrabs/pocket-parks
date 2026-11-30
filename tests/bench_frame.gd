@@ -22,7 +22,8 @@ var _frame_us := 0
 func _initialize() -> void:
 	main = load("res://main.gd").new()
 	main.bots = false
-	main.zoo.map.xp = ParkLevel.THRESHOLDS[-1]  # every plot and fence open
+	main.zoo.map.tree = ParkTree.new()
+	main.zoo.map.tree.claimed.assign(ParkTree.nodes().keys())  # every plot and fence open
 	root.add_child.call_deferred(main)
 
 func _busy() -> void:

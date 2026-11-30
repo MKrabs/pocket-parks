@@ -29,9 +29,9 @@ var _visited := true  # the mouse came to the bar since it opened (one opened wi
 var _was_near := false
 var _tween: Tween
 
-## "More sheds at park level N" for ParkMap.shed_needs, "" when not blocked.
+## "More sheds in the park tree" for ParkMap.shed_needs, "" when not blocked.
 static func shed_text(needs: int) -> String:
-	return "" if needs == 0 else "No more sheds" if needs < 0 else "More sheds at park level %d" % needs
+	return "" if needs == 0 else "No more sheds" if needs < 0 else "More sheds in the park tree"
 
 ## Placing or typing: the bar must stay up.
 func busy() -> bool:
@@ -80,9 +80,9 @@ func _process(delta: float) -> void:
 		if id == "":
 			continue
 		var why := shed_text(map.shed_needs(id))
-		var text := why.replace(" at ", "\nat ")
+		var text := why.replace(" in ", "\nin ")
 		if map.opens_at(id) > 0:  # keep the name: a stepped-to fence or size says which one waits
-			why = "Unlocks at park level %d" % map.opens_at(id)
+			why = "Unlocks in the park tree"
 			text = "%s\n%s" % [Buildings.get_def(id)["name"], why]
 		b.disabled = why != ""
 		b.text = text if why != "" else b.get_meta("text")

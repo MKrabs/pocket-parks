@@ -27,23 +27,24 @@ func _init() -> void:
 	ok(not m.buyable(Vector2i(0, 0)), "a corner plot (diagonal only) isn't")
 	ok(not m.buyable(Vector2i(2, 2)) and not m.buyable(Vector2i(5, 2)) and not m.buyable(Vector2i(-1, 2)), "owned or off-world plots aren't")
 
-	# level cap
-	ok(m.plot_needs() == 2 and not m.buy(Vector2i(0, 2)), "park level 1: no plots yet")
-	m.xp = ParkLevel.THRESHOLDS[1]  # level 2
+	# the park tree's Land branch caps them
+	m.tree = ParkTree.new()
+	ok(m.plot_needs() == 1 and not m.buy(Vector2i(0, 2)), "no Land node: no plots yet")
+	m.tree.claimed.append("park_plot1")
 	var before := m.money
-	ok(m.plot_price() == ParkMap.PLOT_PRICE and m.buy(Vector2i(0, 2)), "level 2 buys one")
+	ok(m.plot_price() == ParkMap.PLOT_PRICE and m.buy(Vector2i(0, 2)), "plot 1 buys one")
 	ok(m.money == before - ParkMap.PLOT_PRICE and m.owns(Vector2i(1, 9)) and m.can_place("tree", Vector2i(1, 9)), "paid and now buildable")
 	ok(m.buyable(Vector2i(0, 1)) and not m.buyable(Vector2i(0, 0)), "plots next to a bought plot open up")
-	ok(m.plot_needs() == 4 and not m.buy(Vector2i(0, 1)), "the cap follows the park level")
-	m.xp = ParkLevel.THRESHOLDS[3]  # level 4
+	ok(m.plot_needs() == 1 and not m.buy(Vector2i(0, 1)), "the cap follows the tree")
+	m.tree.claimed.append("park_plot2")
 	ok(m.plot_price() == 2 * ParkMap.PLOT_PRICE, "the price rises with each plot")
 	var cash := m.money
 	m.money = m.plot_price() - 1
 	ok(not m.buy(Vector2i(0, 1)), "can't buy without the money")
 	m.money = cash
 	ok(m.buy(Vector2i(0, 1)) and m.buyable(Vector2i(0, 0)), "corner opens once a neighbour is yours")
-	m.xp = ParkLevel.THRESHOLDS[-1]  # level 10
+	m.tree.claimed.append("park_plot5")
 	for p: Vector2i in [Vector2i(0, 0), Vector2i(0, 3), Vector2i(4, 2)]:
-		ok(m.buy(p), "buy %s at level 10" % p)
+		ok(m.buy(p), "buy %s with plot 5" % p)
 	ok(m.bought == 5 and m.plot_needs() == -1 and not m.buy(Vector2i(4, 1)), "five plots at most")
 	done()

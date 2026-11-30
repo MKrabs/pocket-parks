@@ -1,0 +1,117 @@
+extends SceneTree
+# The park tree screen read from ParkTree (TreeScreen's pure helpers and a claim on the real screen), the caps the park
+# now takes from the tree (ParkMap.cap via the sim's tree), level-ups feeding ✦, and the chapter switch's onion.
+var failed := false
+func ok(cond: bool, msg: String) -> void:
+	if not cond:
+		failed = true
+		printerr("FAIL: ", msg)
+func done() -> void:
+	quit(1 if failed else 0)
+
+func _initialize() -> void:
+	var t := ParkTree.new()
+	ok(TreeScreen.default_chapter(t) == "start", "a new park shows A fresh start")
+	t.opened.append("park")
+	ok(TreeScreen.default_chapter(t) == "park" and TreeScreen.chapter_title("park") == "Your park"
+		and TreeScreen.chapter_title("zoo") == "Zoo", "the newest chapter shows; titles")
+	ok(TreeScreen.chapter_nodes("park").size() == ParkTree.DATA["park"].size(), "a chapter's nodes")
+
+	# lines: roots hang off the lit hub, a claimed parent lights its line, else a fuse; hidden nodes get none
+	ok(TreeScreen.line_mode(t, "", "park_lv2") == "lit", "root line lit")
+	ok(TreeScreen.line_mode(t, "park_lv2", "park_shed2") == "fuse", "locked child: a fuse")
+	ok(TreeScreen.line_mode(t, "park_shed2", "park_spec") == "", "hidden: no line")
+	ok(not TreeScreen.knot_lit(t, "park_theme"), "an all-of knot waits for every parent")
+
+	# claimable count (the ✦ chip) and the card
+	t.points = 1
+	ok(TreeScreen.claimable(t) == 3, "1 ✦: lv2, plot 1 and 2×1 are claimable (%d)" % TreeScreen.claimable(t))
+	var c := TreeScreen.card_info(t, "park_shed2", 0)
+	ok(c["state"] == "locked" and c["needs"][0] == ["After: Building level 2", false], "a locked card says after what: %s" % [c["needs"]])
+	ok(c["needs"].has(["$300", false]) and c["gets"] == ["2 builder sheds"], "money need unmet, gets: %s" % [c["gets"]])
+	var hidden := TreeScreen.card_info(t, "park_spec", 0)
+	ok(hidden["state"] == "hidden" and hidden["needs"].is_empty() and hidden["gets"] == ["Builder specialties"],
+		"a hidden card shows what it gives, not how")
+	ok(TreeScreen.card_info(t, "park_lv2", 0)["needs"] == [["1 park point", true]], "a buy node needs its ✦")
+	ok(TreeScreen.get_text({"type": "cap", "key": "variants", "n": 2}) == "Bigger stands: the 2×2 size"
+		and TreeScreen.get_text({"type": "points", "n": 2}) == "2 park points", "gets lines")
+
+	# the picker: a claimed Choose a theme offers the themes; a theme's root card has Drop
+	t.claimed.append_array(["park_types", "park_mood", "park_guard", "park_catch", "park_visit", "park_send", "park_away", "park_theme"])
+	ok(TreeScreen.knot_lit(t, "park_theme"), "the knot lights once all parents are claimed")
+	var pick := TreeScreen.card_info(t, "park_theme", 0)
+	ok(pick["picks"].size() == 5 and pick["picks"].has("zoo"), "the picker offers every theme: %s" % [pick["picks"]])
+	ok(t.pick_theme("zoo") and TreeScreen.card_info(t, "park_theme", 0)["picks"].is_empty(), "one pick, used")
+	ok(TreeScreen.default_chapter(t) == "zoo" and TreeScreen.theme_root("zoo") == "zoo_gate", "the new theme shows")
+	ok(TreeScreen.card_info(t, "zoo_gate", 0)["drop"] and not TreeScreen.card_info(t, "zoo_habitat", 0)["drop"]
+		and not TreeScreen.card_info(t, "park_lv2", 0)["drop"], "Drop only on a theme's root")
+
+	# caps come from the sim's tree; a level-up gives 1 ✦
+	var m := ParkMap.new()
+	m.money = 1 << 20
+	var sim := ParkSim.new(m, 1)
+	ok(m.tree == sim.tree and m.cap("building_level") == 1 and m.cap("plots") == 0 and m.cap("specialties") == 0, "a new park's caps")
+	sim.tree.opened.append("park")
+	sim.tree.points = 1
+	ok(sim.tree.claim("park_lv2", sim) and m.cap("building_level") == 2, "claiming raises the cap the map reads")
+	var restored := ParkTree.new()
+	sim.tree = restored
+	ok(m.tree == restored, "a restored tree reaches the map")
+	sim.xp = ParkLevel.THRESHOLDS[2]  # level 3
+	for i in ParkSim.TPS:
+		sim.step()
+	ok(restored.points == 2 and restored.level == 3, "levels 2 and 3 gave 2 ✦ (%d)" % restored.points)
+
+	# the screen: a claim plays out and lights the way on
+	var s2 := ParkSim.new(ParkMap.new(), 2)
+	s2.tree.opened.append("park")
+	s2.tree.points = 1
+	var screen := TreeScreen.new()
+	screen.sim = s2
+	root.add_child(screen)
+	await process_frame
+	screen.open()
+	ok(screen.is_open() and screen.chapter == "park" and s2.tree.facts.get("book", 0) == 1, "opens on Your park; the book quest")
+	screen.open_card("park_lv2")
+	ok(screen.card.visible and screen.card_id == "park_lv2", "a node's card")
+	screen.claim("park_lv2")
+	ok("park_lv2" in s2.tree.claimed and not screen.card.visible and s2.tree.points == 0, "claimed from the screen")
+	screen._step_claim(TreeMotion.CLAIM_END)
+	ok(screen._anim.is_empty() and screen._dots["park_shed2"].state == "open"
+		and screen._lines[["park_lv2", "park_shed2"]].mode == "lit", "the child opens, its line is lit")
+	ok(screen._lines[["park_shed2", "park_spec"]].mode == "fuse" and screen._dots["park_spec"].state == "locked",
+		"the next one shows, locked behind a fuse")
+	screen.back()
+	ok(screen.card_id == "", "Esc closes")
+
+	# chapter switches between chapters of different ring counts: the new one comes in ring by ring from the centre
+	s2.tree.opened.append("zoo")
+	for to: String in ["start", "park", "zoo", "park"]:  # 7 → 6 → 7 → 4 → 7 rings
+		var from := screen.chapter
+		screen.show_chapter(to)
+		var built := false
+		var last := {}
+		var bad := ""
+		while not screen._switch.is_empty():
+			var st: float = screen._switch["t"]
+			screen._step_switch(1.0 / 60.0)
+			if screen.chapter != to:
+				continue
+			var k: float = st + 1.0 / 60.0 - screen._switch.get("half", st + 1.0 / 60.0)
+			for id: String in screen._dots:
+				var a: float = screen._dots[id].modulate.a
+				var d: int = screen._depth[id]
+				if a < last.get(id, 0.0) - 0.001:
+					bad = "%s fades out again after the build" % id
+				if built and not screen._switch.is_empty() and absf(a - TreeMotion.onion_alpha(d - 1, k, true)) > 0.001:
+					bad = "%s (ring %d) alpha %.2f off its ring's time" % [id, d, a]
+				for o: String in screen._dots:
+					if screen._depth[o] > d and screen._dots[o].modulate.a > a + 0.001:
+						bad = "%s (ring %d) ahead of %s (ring %d)" % [o, screen._depth[o], id, d]
+				last[id] = a
+			built = true
+		ok(bad == "", "%s → %s: %s" % [from, to, bad])
+		ok(screen.chapter == to and screen._dots.values().all(func(n: Node) -> bool: return n.modulate.a == 1.0),
+			"%s → %s ends with every node in" % [from, to])
+	screen.free()
+	done()

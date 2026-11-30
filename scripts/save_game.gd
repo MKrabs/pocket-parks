@@ -57,7 +57,7 @@ static func restore(d: Dictionary, map: ParkMap) -> ParkSim:
 	sim.open = d.get("open", true) == true  # saves from before ONB1 are open parks
 	for o: Vector2i in d.get("wrecked", []):
 		sim.closed[o] = ParkSim.UNTIL_REPAIRED
-	sim.tree = ParkTree.of(d.get("tree", {}))  # saves from before TREE4: a fresh tree
+	sim.tree = ParkTree.of(d["tree"]) if d.has("tree") else ParkTree.new()  # pre-alpha: older saves start the tree fresh
 	sim.load_map(map)  # sites stay closed, saved builders keep their sheds
 	for s: Dictionary in d["staff"]:
 		sim.staff.append(sim._walker(s["kind"]))

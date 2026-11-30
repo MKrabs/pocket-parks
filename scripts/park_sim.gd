@@ -113,7 +113,11 @@ var blacklist: Dictionary = {}       # player name -> in-game days left (counts 
 var ban_days := BAN_DAYS             # the host's default ban for guard catches
 var first_caught := false            # the first catch in this park has had its slow-motion moment (FirstCatch)
 var _map: ParkMap
-var tree := ParkTree.new()  # the park tree (saved with the park): day ends and catches feed it, update() once a second
+var tree := ParkTree.new():  # the park tree (saved with the park): day ends and catches feed it, update() once a second
+	set(v):
+		tree = v
+		if _map:
+			_map.tree = v
 var got_away: Dictionary = {}       # sender -> true once a thief it sent left with loot (sent_by tells the sender)
 var bots: Array = []                # sender names of bot friends: catching their people isn't a catch for the tree
 
@@ -135,6 +139,8 @@ func _init(map: ParkMap, seed_value: int) -> void:
 	_rng.seed = seed_value
 	money = map.money
 	xp = map.xp
+	if map.tree:
+		tree = map.tree  # a map that brought its tree keeps it
 	_astar.region = Rect2i(Vector2i.ZERO, IsoGrid.SIZE)
 	_astar.diagonal_mode = AStarGrid2D.DIAGONAL_MODE_NEVER
 	_astar.update()
@@ -196,6 +202,7 @@ func new_day() -> void:
 			s.merge(_walker(s["kind"]), true)
 
 func _load(map: ParkMap) -> void:
+	map.tree = tree
 	_entrance = Vector2i(-1, -1)
 	_paths.clear()
 	_targets.clear()
@@ -362,6 +369,7 @@ func step() -> void:
 		return
 	tick += 1
 	if tick % TPS == 0:
+		tree.note_level(ParkLevel.of(xp))
 		tree.update(_map, self)
 	for o: Vector2i in closed.keys():
 		if closed[o] <= tick:

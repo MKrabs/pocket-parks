@@ -1,0 +1,594 @@
+class_name TreeScreen
+extends CanvasLayer
+# The park tree screen (docs/design/game.md → The tree screen). A scroll (ScrollReveal) opens over the park onto a night
+# sky (StarMap); the chapters are ribbons off its left roller. One chapter's nodes (TreeNodeView) sit around the ✦ hub,
+# laid out by TreeLayout. A click on a node opens the half-half card (InsetPanel.place): gets, needs with live
+# progress, Claim, the theme picker on a claimed picker node, Drop on a theme's root. A claim plays TreeMotion's pop →
+# fuse → lock → reveal; a chapter switch plays the onion. The pure helpers at the bottom are what the tests read.
+
+signal changed  # a claim, a pick or a drop: main saves
+signal closed
+
+const RING_GAP := 120.0
+const PICK_R := 34.0  # map px around a node that count as clicking it
+const KNOT_AT := 18.0  # px before an "all of" node where its lines meet
+
+var sim: ParkSim  # the tree is sim.tree (a restore replaces it)
+var chapter := ""
+var scroll: ScrollReveal
+var sky := SkyArea.new()
+var map := StarMap.new()
+var card := PanelContainer.new()
+var card_id := ""
+var _title := Label.new()
+var _layer := Node2D.new()  # the chapter's lines and nodes (the hub stays put)
+var _hub := Hub.new()
+var _pos := {}
+var _depth := {}
+var _dots := {}  # id -> Dot
+var _lines := {}  # [from, to] -> Line; from "" = the hub, to "knot:<id>" = into an all-of knot
+var _knots := {}  # id -> Knot
+var _anim := {}  # a claim playing: {id, t, before: id -> state}
+var _switch := {}  # a chapter switch playing: {t, to}
+var _refresh_in := 0.0
+var _confirm_drop := false
+
+class SkyArea extends Control:  # the scroll's content: passes clicks, drags and wheels to the map, not the park
+	var screen: TreeScreen
+	func _gui_input(event: InputEvent) -> void:
+		if event is InputEventMouse and screen.scroll.tab_at(screen.scroll.get_local_mouse_position()) >= 0:
+			return  # a ribbon: the scroll takes it
+		screen.map._unhandled_input(event.xformed_by(get_global_transform()))
+		accept_event()
+
+class Dot extends Node2D:  # one node; redraws itself every frame only while claimable
+	var d: Dictionary
+	var state := ""
+	var done := 0
+	var total := 0
+	var lock := true
+	var t := 0.0
+	func show_as(s: String, n: Vector2i, with_lock := true) -> void:
+		if s != state or n != Vector2i(done, total) or with_lock != lock:
+			state = s
+			done = n.x
+			total = n.y
+			lock = with_lock
+			queue_redraw()
+	func _process(delta: float) -> void:
+		if state == "claimable":
+			t += delta
+			queue_redraw()
+	func _draw() -> void:
+		TreeNodeView.draw_node(self, Vector2.ZERO, d["kind"], state, d["icon"], d["badge"], done, total, t, lock)
+
+class Line extends Node2D:  # mode: "" (not drawn), lit, fuse, burn (spark at k), reveal (drawing in to k)
+	var a: Vector2
+	var b: Vector2
+	var mode := ""
+	var k := 0.0
+	func show_as(m: String, at := 0.0) -> void:
+		if m != mode or at != k:
+			mode = m
+			k = at
+			queue_redraw()
+	func _draw() -> void:
+		match mode:
+			"lit", "fuse": TreeNodeView.draw_edge(self, a, b, mode == "lit")
+			"burn": TreeMotion.draw_burning(self, a, b, k)
+			"reveal": if k > 0.0: TreeNodeView.draw_edge(self, a, a.lerp(b, k), false)
+
+class Knot extends Node2D:
+	var lit := false
+	func _draw() -> void:
+		TreeNodeView.draw_knot(self, Vector2.ZERO, lit)
+
+class Lock extends Node2D:  # a breaking lock during a claim
+	var pose := Vector3(0, 0, 1)
+	func _draw() -> void:
+		TreeNodeView.draw_lock(self, Vector2(0, pose.y), pose.x, pose.z)
+
+class Hub extends Node2D:  # the ✦ in the centre with the points to spend
+	var points := 0:
+		set(v):
+			points = v
+			queue_redraw()
+	func _draw() -> void:
+		draw_circle(Vector2.ZERO, 40.0, Color(Palette.BUTTER, 0.12), true, -1.0, true)
+		TreeNodeView.draw_icon(self, "point", Vector2(0, -6), 24.0, Palette.BUTTER)
+		var s := str(points)
+		var w := Palette.FONT_BOLD.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
+		draw_string(Palette.FONT_BOLD, Vector2(-w / 2.0, 42), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.STAR)
+
+class Glyph extends Node2D:  # a ✦ flying to the hub
+	func _draw() -> void:
+		TreeNodeView.draw_icon(self, "point", Vector2.ZERO, 12.0, Palette.BUTTER)
+
+func _ready() -> void:
+	layer = 5
+	sky.screen = self
+	sky.mouse_filter = Control.MOUSE_FILTER_PASS
+	sky.clip_contents = true
+	scroll = ScrollReveal.new(sky)
+	scroll.tab_pressed.connect(func(i: int) -> void: show_chapter(sim.tree.chapters()[i]))
+	scroll.closed.connect(func() -> void:
+		map.process_mode = Node.PROCESS_MODE_DISABLED
+		closed.emit())
+	map.next_constellation = 6.0
+	map.content.add_child(_layer)
+	map.content.add_child(_hub)
+	map.clicked.connect(_on_sky_click)
+	sky.add_child(map)
+	_title.add_theme_font_override("font", Palette.FONT_BOLD)
+	_title.add_theme_font_size_override("font_size", 22)
+	_title.add_theme_color_override("font_color", Palette.STAR)
+	_title.position = Vector2(150, 12)  # right of the ribbons
+	sky.add_child(_title)
+	var box := BuildBar.box(Palette.CREAM, 22)
+	box.set_content_margin_all(22)
+	card.add_theme_stylebox_override("panel", box)
+	card.visible = false
+	sky.add_child(card)
+	add_child(scroll)
+	map.process_mode = Node.PROCESS_MODE_DISABLED
+
+func is_open() -> bool:
+	return scroll.visible
+
+func toggle() -> void:
+	if is_open():
+		close()
+	else:
+		open()
+
+func open(ch := "") -> void:
+	map.process_mode = Node.PROCESS_MODE_INHERIT
+	sim.tree.note("book", 1)  # "Open your park book" (ch. 1)
+	_close_card()
+	_build(ch if ch != "" else default_chapter(sim.tree))
+	map.center_on(Vector2.ZERO, false)
+	scroll.open()
+
+func close() -> void:
+	_close_card()
+	scroll.close()
+
+## Esc: the card first, then the scroll.
+func back() -> void:
+	if card.visible:
+		_close_card()
+	else:
+		close()
+
+func show_chapter(ch: String) -> void:
+	if ch == chapter or not _switch.is_empty() or not ch in sim.tree.chapters():
+		return
+	_close_card()
+	# both halves' lengths fixed now: after _build(to) `chapter` is the new one
+	_switch = {"t": 0.0, "to": ch, "half": TreeMotion.onion_time(TreeLayout.onion(chapter_nodes(chapter), true).size()),
+		"rings": TreeLayout.onion(chapter_nodes(ch), true).size()}
+	_tabs()
+
+func _process(delta: float) -> void:
+	if not is_open():
+		return
+	map.position = -sky.global_position  # the map is laid out in screen px; keep its origin on the screen's
+	if not _anim.is_empty():
+		_step_claim(delta)
+	elif not _switch.is_empty():
+		_step_switch(delta)
+	else:
+		_refresh_in -= delta
+		if _refresh_in <= 0.0:  # quests move on while the tree is open
+			_refresh_in = 1.0
+			refresh()
+
+# --- building a chapter ---
+
+func _build(ch: String) -> void:
+	chapter = ch
+	for n in _layer.get_children():
+		n.free()
+	_dots.clear()
+	_lines.clear()
+	_knots.clear()
+	var nodes := chapter_nodes(ch)
+	_pos = TreeLayout.place(nodes, RING_GAP)
+	_depth = TreeLayout.rings(nodes)
+	var r := Rect2()
+	for id: String in nodes:
+		r = r.expand(_pos[id])
+		var d := ParkTree.node(id)
+		var ps: Array = d["parents"].filter(func(p: String) -> bool: return nodes.has(p))
+		if d["all"] and ps.size() > 1:
+			var k := Knot.new()
+			k.position = knot_at(_pos[id], ps.map(func(p: String) -> Vector2: return _pos[p]))
+			_knots[id] = k
+			for p: String in ps:
+				_line(p, "knot:" + id, _pos[p], k.position)
+			_line("knot:" + id, id, k.position, _pos[id])
+		elif ps.is_empty():
+			_line("", id, Vector2.ZERO, _pos[id])
+		else:
+			for p: String in ps:
+				_line(p, id, _pos[p], _pos[id])
+	for k: Knot in _knots.values():
+		_layer.add_child(k)
+	for id: String in nodes:
+		var dot := Dot.new()
+		dot.d = ParkTree.node(id)
+		dot.position = _pos[id]
+		_dots[id] = dot
+		_layer.add_child(dot)
+	map.bounds = r.grow(RING_GAP)
+	map.keep_clear.assign(_pos.values())
+	_title.text = chapter_title(ch)
+	refresh()
+	_tabs()
+
+func _line(from: String, to: String, a: Vector2, b: Vector2) -> void:
+	var l := Line.new()
+	l.a = a.move_toward(b, 0.0 if from.begins_with("knot:") else (30.0 if from == "" else TreeNodeView.R))
+	l.b = b.move_toward(a, 0.0 if to.begins_with("knot:") else TreeNodeView.R + 2.0)
+	_lines[[from, to]] = l
+	_layer.add_child(l)
+
+func _tabs() -> void:
+	var chs := sim.tree.chapters()
+	var to: String = _switch.get("to", chapter)
+	if card.visible:
+		scroll.set_tabs([], [], -1)  # the card covers the ribbons
+	else:
+		scroll.set_tabs(chs.map(chapter_title), chs.map(sim.tree.finished), chs.find(to))
+
+## Every dot, line and knot from the tree's current state.
+func refresh() -> void:
+	var t := sim.tree
+	t.cash = sim.money
+	_hub.points = t.points
+	for id: String in _dots:
+		_dots[id].show_as(t.state_of(id), t.needs_done(id))
+	for key: Array in _lines:
+		_lines[key].show_as(line_mode(t, key[0], key[1]))
+	for id: String in _knots:
+		var k: Knot = _knots[id]
+		var lit := knot_lit(t, id)
+		if lit != k.lit:
+			k.lit = lit
+			k.queue_redraw()
+	if card.visible:
+		_fill_card()
+
+# --- claim and chapter switch motion ---
+
+func claim(id: String) -> void:
+	var before := {}
+	for n: String in _dots:
+		before[n] = sim.tree.state_of(n)
+	if not sim.tree.claim(id, sim):
+		return
+	_close_card()
+	_anim = {"id": id, "t": 0.0, "before": before, "locks": {}}
+	var dot: Dot = _dots[id]
+	dot.show_as("claimed", sim.tree.needs_done(id))
+	Motion.bounce(dot, TreeMotion.CLAIM_POP)
+	_hub.points = sim.tree.points
+	if ParkTree.node(id)["gets"].any(func(g: Dictionary) -> bool: return g["type"] == "points"):
+		var star := Glyph.new()
+		star.position = _pos[id]
+		_layer.add_child(star)
+		Motion.fly_to(star, Vector2.ZERO, func() -> void:
+			Motion.vanish(star)
+			Motion.bounce(_hub))
+	changed.emit()
+
+func _step_claim(delta: float) -> void:
+	var a := _anim
+	a["t"] += delta
+	var t: float = a["t"]
+	var id: String = a["id"]
+	var tree := sim.tree
+	for key: Array in _lines:
+		var to: String = key[1]
+		var child := to.trim_prefix("knot:")
+		var was: String = a["before"].get(child, "hidden")
+		var now := tree.state_of(child)
+		var mode := line_mode(tree, key[0], to)
+		if key[0] == id or (key[0] == "knot:" + child and knot_lit(tree, child) and was == "locked"):
+			_lines[key].show_as("burn", TreeMotion.fuse(t)) if t < TreeMotion.LOCK_AT else _lines[key].show_as(mode)
+		elif was == "hidden" and now != "hidden" and child != id:
+			_lines[key].show_as("reveal" if TreeMotion.reveal(t) < 1.0 else mode, TreeMotion.reveal(t))
+	for n: String in _dots:
+		var was: String = a["before"][n]
+		var now := tree.state_of(n)
+		if n == id or was == now:
+			continue
+		var dot: Dot = _dots[n]
+		if was == "locked":
+			if t < TreeMotion.LOCK_AT:
+				continue
+			if not a["locks"].has(n):
+				var lk := Lock.new()
+				lk.position = _pos[n] + Vector2(0, TreeNodeView.rim(dot.d["kind"], PI / 2))
+				_layer.add_child(lk)
+				a["locks"][n] = lk
+				dot.show_as("locked", tree.needs_done(n), false)
+			var lk: Lock = a["locks"][n]
+			lk.pose = TreeMotion.lock_pose(t)
+			lk.queue_redraw()
+			if TreeMotion.opened(t) and dot.state == "locked":
+				dot.show_as(now, tree.needs_done(n))
+				Motion.bounce(dot)
+		elif t >= TreeMotion.REVEAL_AT + TreeMotion.REVEAL_TIME and dot.state != now:
+			dot.show_as(now, tree.needs_done(n))
+			Motion.bounce(dot)
+	if t >= TreeMotion.CLAIM_END:
+		for lk: Lock in a["locks"].values():
+			lk.queue_free()
+		_anim = {}
+		refresh()
+		_tabs()
+
+func _step_switch(delta: float) -> void:
+	_switch["t"] += delta
+	var half: float = _switch["half"]
+	var t: float = _switch["t"]
+	if t >= half and chapter != _switch["to"]:
+		_build(_switch["to"])
+	var coming: bool = chapter == _switch["to"]
+	var rings: int = _switch["rings"] if coming else _depth.values().max()
+	var k := t - half if coming else t
+	for n in _layer.get_children():
+		var id := _owner_of(n)
+		if id == "":
+			continue
+		var order: int = _depth[id] - 1 if coming else rings - _depth[id]
+		n.modulate.a = TreeMotion.onion_alpha(order, k, coming)
+	if coming and k >= TreeMotion.onion_time(rings):
+		_switch = {}
+		_tabs()
+
+## The node a line, knot or dot belongs to (a line goes with the node it leads into).
+func _owner_of(n: Node) -> String:
+	if n is Dot:
+		return _dots.find_key(n)
+	if n is Knot:
+		return _knots.find_key(n)
+	if n is Line:
+		var key: Variant = _lines.find_key(n)
+		return "" if key == null else String(key[1]).trim_prefix("knot:")
+	return ""
+
+# --- the card ---
+
+func _on_sky_click(at: Vector2) -> void:
+	if not _anim.is_empty() or not _switch.is_empty():
+		return
+	var best := ""
+	for id: String in _pos:
+		if at.distance_to(_pos[id]) < PICK_R and (best == "" or at.distance_to(_pos[id]) < at.distance_to(_pos[best])):
+			best = id
+	if best == "":
+		_close_card()
+	else:
+		open_card(best)
+
+func open_card(id: String) -> void:
+	card_id = id
+	_confirm_drop = false
+	var right := map.map_to_screen(_pos[id]).x > sky.global_position.x + sky.size.x / 2.0
+	var r: Rect2 = InsetPanel.place(right, Rect2(Vector2.ZERO, sky.size).grow(-16.0))["rect"]
+	card.position = r.position
+	card.custom_minimum_size = r.size
+	card.size = r.size
+	map.center_on(_pos[id] - Vector2((1.0 if right else -1.0) * sky.size.x / 4.0 / map.zoom, 0.0))
+	card.visible = true
+	_fill_card()
+	_tabs()
+	Motion.pop(card)
+
+func _close_card() -> void:
+	if card.visible:
+		card.visible = false
+		card_id = ""
+		_tabs()
+
+func _fill_card() -> void:
+	for n in card.get_children():
+		n.free()
+	var info := card_info(sim.tree, card_id, sim.money)
+	var col := VBoxContainer.new()
+	col.add_theme_constant_override("separation", 8)
+	card.add_child(col)
+	var head := HBoxContainer.new()
+	head.add_theme_constant_override("separation", 16)
+	var icon := Control.new()
+	icon.custom_minimum_size = Vector2(104, 104)
+	var d := ParkTree.node(card_id)
+	var st: String = info["state"]
+	var n := sim.tree.needs_done(card_id)
+	icon.draw.connect(func() -> void:  # the big icon: the node itself on a patch of night sky
+		icon.draw_colored_polygon(Squircle.points(Vector2(52, 52), Vector2(52, 52), 4.0, 48), Palette.DEEP_NIGHT)
+		icon.draw_set_transform(Vector2(52, 52), 0.0, Vector2(1.3, 1.3))
+		TreeNodeView.draw_node(icon, Vector2.ZERO, d["kind"], "open" if st == "hidden" else st, d["icon"], d["badge"], n.x, n.y, 0.0))
+	head.add_child(icon)
+	var names := VBoxContainer.new()
+	names.alignment = BoxContainer.ALIGNMENT_CENTER
+	names.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	names.add_child(_text(info["name"], 26, true))
+	names.add_child(_text(info["kind"], 15, false, 0.65))
+	head.add_child(names)
+	col.add_child(head)
+	col.add_child(_text("Gets", 16, true))
+	for g: String in info["gets"]:
+		col.add_child(_text("·  " + g, 16))
+	if not info["needs"].is_empty():
+		col.add_child(_text("Needs", 16, true))
+		for need: Array in info["needs"]:
+			var row := HBoxContainer.new()
+			row.add_theme_constant_override("separation", 10)
+			row.add_child(_tick(need[1]))
+			row.add_child(_text(need[0], 16))
+			col.add_child(row)
+	var spacer := Control.new()
+	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	col.add_child(spacer)
+	if not info["picks"].is_empty():
+		col.add_child(_text("Pick a theme: it opens as a new chapter", 15, true))
+		var themes := HFlowContainer.new()
+		themes.add_theme_constant_override("h_separation", 8)
+		themes.add_theme_constant_override("v_separation", 8)
+		for t: String in info["picks"]:
+			themes.add_child(_button(chapter_title(t), func() -> void:
+				if sim.tree.pick_theme(t):
+					changed.emit()
+					show_chapter(t), Palette.BUTTER))
+		col.add_child(themes)
+	var buttons := HBoxContainer.new()
+	buttons.add_theme_constant_override("separation", 10)
+	if info["drop"] and _confirm_drop:
+		col.add_child(_text("Drop %s? Its buildings stay but freeze, and its points come back." % chapter_title(d["chapter"]), 15))
+		col.add_child(buttons)
+		buttons.add_child(_button("Keep", func() -> void:
+			_confirm_drop = false
+			_fill_card()))
+		buttons.add_child(_button("Drop", func() -> void:
+			sim.tree.drop_theme(d["chapter"])
+			changed.emit()
+			_close_card()
+			show_chapter(default_chapter(sim.tree)), Palette.CORAL))
+		return
+	col.add_child(buttons)
+	if st != "claimed" and st != "hidden":
+		var b := _button("Claim", claim.bind(card_id), Palette.BUTTER)
+		b.disabled = st != "claimable"
+		if st == "locked":
+			b.text = "Locked"
+		buttons.add_child(b)
+	if info["drop"]:
+		buttons.add_child(_button("Drop theme", func() -> void:
+			_confirm_drop = true
+			_fill_card()))
+	buttons.add_child(_button("Close", _close_card))
+
+func _text(s: String, size: int, bold := false, alpha := 1.0) -> Label:
+	var l := Label.new()
+	l.text = s
+	l.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	l.custom_minimum_size.x = 120
+	l.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	l.add_theme_font_override("font", Palette.FONT_BOLD if bold else Palette.FONT)
+	l.add_theme_font_size_override("font_size", size)
+	l.add_theme_color_override("font_color", Color(Palette.INK, alpha))
+	return l
+
+func _tick(done: bool) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(18, 22)
+	c.draw.connect(func() -> void:
+		if done:
+			c.draw_circle(Vector2(9, 11), 8.0, Palette.MOSS, true, -1.0, true)
+			c.draw_polyline(PackedVector2Array([Vector2(5, 11), Vector2(8, 14), Vector2(13, 8)]), Palette.CLOUD, 2.0, true)
+		else:
+			c.draw_circle(Vector2(9, 11), 7.0, Color(Palette.INK, 0.35), false, 1.5, true))
+	return c
+
+func _button(text: String, on_press: Callable, c := Palette.CREAM) -> Button:
+	var b := Hud._button(text, on_press)
+	b.add_theme_stylebox_override("normal", BuildBar.box(Palette.shade(c, 0.04) if c == Palette.CREAM else c))
+	b.add_theme_font_size_override("font_size", 16)
+	return b
+
+# --- pure ---
+
+## The chapter shown when the tree opens: the most recently opened one.
+static func default_chapter(t: ParkTree) -> String:
+	return t.chapters()[-1]
+
+static func chapter_title(ch: String) -> String:
+	return ParkTree.TITLES.get(ch, Goals.DIRECTIONS.get(ch, [ch.capitalize()])[0])
+
+## id -> {parents} for one chapter's nodes (TreeLayout's input).
+static func chapter_nodes(ch: String) -> Dictionary:
+	var out := {}
+	for id: String in ParkTree.nodes():
+		if ParkTree.node(id)["chapter"] == ch:
+			out[id] = ParkTree.node(id)
+	return out
+
+## Nodes the player can claim right now, over every open chapter (the ✦ chip's count).
+static func claimable(t: ParkTree) -> int:
+	return ParkTree.nodes().keys().filter(func(id: String) -> bool: return t.state_of(id) == "claimable").size()
+
+## A theme chapter's root node: the one with Drop on its card.
+static func theme_root(ch: String) -> String:
+	return ParkTree.DATA[ch].keys()[0] if ParkTree.theme(ch) else ""
+
+## Where an "all of" node's lines meet: just before it, on the side of its parents.
+static func knot_at(at: Vector2, parents: Array) -> Vector2:
+	var dir := Vector2.ZERO
+	for p: Vector2 in parents:
+		dir += (p - at).normalized()
+	return at + dir.normalized() * (TreeNodeView.R + KNOT_AT)
+
+## How the line from `from` ("" = the hub, "knot:<id>") into `to` (an id or "knot:<id>") shows: "" when its node is
+## hidden, lit once what it comes from is done, else an unlit fuse.
+static func line_mode(t: ParkTree, from: String, to: String) -> String:
+	if t.state_of(to.trim_prefix("knot:")) == "hidden":
+		return ""
+	if from == "":
+		return "lit"
+	if from.begins_with("knot:"):
+		return "lit" if knot_lit(t, from.trim_prefix("knot:")) else "fuse"
+	return "lit" if from in t.claimed else "fuse"
+
+static func knot_lit(t: ParkTree, id: String) -> bool:
+	var d := ParkTree.node(id)
+	return d["parents"].all(func(p: String) -> bool: return p in t.claimed or ParkTree.node(p)["chapter"] != d["chapter"])
+
+## Card lines for a capability, a building, an animal, ... one per get.
+static func get_text(g: Dictionary) -> String:
+	match g["type"]:
+		"points": return "%d park point%s" % [g["n"], "" if g["n"] == 1 else "s"]
+		"money": return "$%d" % g["n"]
+		"xp": return "%d XP" % g["n"]
+		"build": return "Build: " + ", ".join(g["ids"].map(func(b: String) -> String: return Buildings.get_def(b)["name"]))
+		"animal": return "Animals: " + ", ".join(g["ids"].map(func(a: String) -> String: return Animals.ALL[a]["name"]))
+		"chapter": return "A new chapter: " + chapter_title(g["id"])
+		"theme_pick": return "Pick a theme (a new chapter)"
+		"cap":
+			var n: int = g["n"]
+			match g["key"]:
+				"building_level": return "Buildings up to Lv %d" % n
+				"sheds": return "%d builder sheds" % n
+				"specialties": return "Builder specialties" if n == 1 else "A second specialty per builder"
+				"plots": return "Buy up to %d land plot%s" % [n, "" if n == 1 else "s"]
+				"variants": return "Bigger stands: the %s size" % ["2×1", "2×2"][n - 1]
+				"visit": return "The Visit button: visit other parks"
+	return ""
+
+## What the card shows for node `id`: {name, kind, state, gets: [String], needs: [[text, done]], picks: [theme],
+## drop: bool}. A hidden node shows what it gives, not how to get there.
+static func card_info(t: ParkTree, id: String, money: int) -> Dictionary:
+	var d := ParkTree.node(id)
+	var st := t.state_of(id)
+	var needs: Array = []
+	if st != "hidden":
+		for i in d["quests"].size():
+			needs.append([d["quests"][i]["text"], t._quest(id, i) or st == "claimed"])
+		if d["points"] > 0:
+			needs.append(["%d park point%s" % [d["points"], "" if d["points"] == 1 else "s"], t.points >= d["points"] or st == "claimed"])
+		if d["money"] > 0:
+			needs.append(["$%d" % d["money"], money >= d["money"] or st == "claimed"])
+		for a: String in d["after"]:
+			needs.append(["%s in %s" % [ParkTree.node(a)["name"], chapter_title(ParkTree.node(a)["chapter"])], a in t.claimed])
+		var ps: Array = d["parents"]
+		if st == "locked":
+			needs.push_front([("All of: " if d["all"] else "After: ") + ", ".join(ps.map(func(p: String) -> String:
+				return ParkTree.node(p)["name"])), false])
+	var picks: Array = []
+	if st == "claimed" and d["gets"].any(func(g: Dictionary) -> bool: return g["type"] == "theme_pick") and t.picks() > 0:
+		picks = Goals.DIRECTIONS.keys().filter(func(th: String) -> bool: return not th in t.opened)
+	return {"name": d["name"], "kind": "A mission: play to light it" if d["kind"] == "do" else "Buy it with park points",
+		"state": st, "gets": d["gets"].map(get_text), "needs": needs, "picks": picks,
+		"drop": id == theme_root(d["chapter"]) and d["chapter"] in t.opened}

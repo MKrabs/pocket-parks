@@ -363,7 +363,7 @@ func _building() -> void:
 	if cost < 0:
 		upgrade.text = "Upgrade · max level"
 	elif map.upgrade_needs(origin) > 0:
-		upgrade.text = "Lv %d unlocks at park level %d" % [map.level(origin) + 1, map.upgrade_needs(origin)]
+		upgrade.text = "Lv %d unlocks in the park tree" % (map.level(origin) + 1)
 	elif map.money < cost:
 		upgrade.text = "Upgrade $%d · need $%d more" % [cost, cost - map.money]
 	else:
@@ -446,7 +446,7 @@ func _plot() -> void:
 	var price := map.plot_price()
 	title.text = "Land for sale"
 	body.text = "%d × %d plot · $%d\nYou own %d of %d extra plots" % [ParkMap.PLOT, ParkMap.PLOT, price,
-		map.bought, ParkLevel.cap("plots", map.park_level())]
+		map.bought, map.cap("plots")]
 	for b in [upgrade, repair, demolish, accuse, warning, specs]:
 		b.visible = false
 	buy.visible = true
@@ -455,7 +455,7 @@ func _plot() -> void:
 	if needs < 0:
 		buy.text = "No more land for sale"
 	elif needs > 0:
-		buy.text = "More land at park level %d" % needs
+		buy.text = "More land in the park tree"
 	elif map.money < price:
 		buy.text = "Buy $%d · need $%d more" % [price, price - map.money]
 	else:
@@ -479,9 +479,9 @@ func _builder_line() -> String:
 	var j := sim.job_of(b)
 	var doing := "resting at home" if j.is_empty() else "building the %s" % Buildings.get_def(j["id"])["name"]
 	var have: Array = map.specs(origin).map(func(s: String) -> String: return spec_line(map, origin, s))
-	var free := ParkLevel.cap("specialties", map.park_level()) - have.size()
+	var free := map.cap("specialties") - have.size()
 	if have.is_empty():
-		have.append("Specialty: pick one below")
+		have.append("Specialty: pick one below" if free > 0 else "Specialties open in the park tree")
 	elif free > 0:
 		have.append("Pick a second specialty below")
 	return "Builder shed · home of %s\n%s is %s\n%s" % [b["name"], b["name"], doing, "\n".join(have)]

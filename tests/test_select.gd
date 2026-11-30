@@ -47,8 +47,8 @@ func _initialize() -> void:
 	ok(card.body.text.contains("Shop · sells at $5"), "role line: %s" % card.body.text)
 	await process_frame
 	await process_frame
-	ok(card.upgrade.disabled and card.upgrade.text == "Lv 2 unlocks at park level 2", "park level gates upgrade: %s" % card.upgrade.text)
-	main.sim.xp = ParkLevel.THRESHOLDS[-1]
+	ok(card.upgrade.disabled and card.upgrade.text == "Lv 2 unlocks in the park tree", "the park tree gates upgrade: %s" % card.upgrade.text)
+	main.sim.tree.claimed.append("park_lv2")
 	await process_frame
 	await process_frame
 	var money: int = main.sim.money
