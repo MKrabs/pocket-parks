@@ -135,7 +135,7 @@ check progress and to plan.
   far end of any one of its branches is claimed (the budget never buys a whole chapter).
 - **1. A fresh start** (the old onboarding goals, a straight line; each node auto-pins in turn):
   repair the gate → name your park + $100 · connect the gate to the path → $100 · build a snack cart → $150 ·
-  open the gate → the first guests + 1 ✦ · plant a tree beside a path → the Fountain · open your park book (the tree) →
+  open the gate → the first guests + 1 ✦ · plant a tree beside a path → the Fountain · open the park tree →
   1 ✦, chapter 2, the Visit button.
 - **2. Your park** (neutral). Its branches go out from the centre (Default numbers):
   - *Builders* (buy): building level 2 (1) → 2nd shed (1 + $300) → specialties (1) → building level 3 (2) → 3rd shed
@@ -164,7 +164,7 @@ check progress and to plan.
   screen**. Amusement: ticket arch → teacups → Ferris wheel → **coaster**. Conference: registration desk → booth → expo
   stand & pavilion → **main stage**. A theme may play around its name in its node names ("Premiere", "Spin faster",
   "Churros!", "Coffee for all").
-  **Branch out** (a mission: 3 different attractions of that theme) hangs off the 2 ✦ node of the main line (zoo: wall
+  **Branch out** (a mission: 3 different attractions of that theme; a theme with fewer than 3 kinds, today cinema, asks for any 3) hangs off the 2 ✦ node of the main line (zoo: wall
   habitat), 4 ✦ in, same depth in every theme; it opens the picker for a second
   theme. Tier 3 signatures stay with TIER3.
 
@@ -363,8 +363,8 @@ an amusement park, a convention, a food festival or a cinema park only when the 
   3. *Build a snack stand*: the bar and placing.
   4. *Open the gate*: the first guests and the first end-of-day card.
   5. *Plant a tree beside a path*: the first ♥, and a hint at C (charm view).
-  6. *Choose your direction*: the caretaker offers the theme packs (zoo, amusement park, conference, food festival,
-     cinema). Picking one switches the build bar to it; what you built stays. Then: "It's yours now." The card goes away.
+  6. *Open the park tree* (30 XP): the caretaker points at the ✦ by the park name (or P). Themes come from the tree and
+     add to the build bar (neutral pack + owned nodes). Then: "It's yours now." The card goes away.
 - **Systems arrive over time:** bot friends send only honest guests until **day 3**. The first bad actor gets a
   caretaker line ("Some guests aren't who they seem. A guard helps."). The **Visit** button appears once the goals are
   done.

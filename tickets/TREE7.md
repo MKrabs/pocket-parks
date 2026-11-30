@@ -1,13 +1,13 @@
 ---
 id: TREE7
 title: Tree model v2: chapters, node graph, states, claim, park points, refunds (pure logic)
-status: review
+status: done
 deps: 
 area: progression
 parent: 0.8
 human: false
 owner: worker-TREE7
-since: 2026-11-30T01:34:19
+since: 2026-11-30T10:45:58
 ---
 ## Goal
 Spec: docs/design/game.md → "The park tree" (redesigned 2026-11-30). Read it first. Replace the tier/gate model in scripts/park_tree.gd with the node graph. Pure logic, no nodes, no UI.

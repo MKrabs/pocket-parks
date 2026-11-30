@@ -54,6 +54,7 @@ Godot binary: `$GODOT`, default `~/Downloads/Godot_v4.6.2-stable_linux.x86_64`.
   and name the guess in the handoff.
 - **Parked means don't design it or scaffold for it.** See `docs/design/game.md` → Parked.
 - New ideas become one-line tickets right away, so nothing lives only in chat.
+- **Slowdowns** (a show script near or over the frame budget, fps dropping) get one line in `tickets/PERF3.md` → Slowdowns, the list for the periodic performance review.
 - **Changelog:** every ticket that changes what a player sees or does adds a line under `## [Unreleased]` in
   `CHANGELOG.md` (Added / Changed / Fixed, player words, no ticket IDs). Claude turns Unreleased into a version.
 
