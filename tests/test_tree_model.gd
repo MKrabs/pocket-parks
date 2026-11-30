@@ -265,6 +265,21 @@ func _init() -> void:
 	var deep := {"zoo": "zoo_wall", "festival": "festival_lawn", "cinema": "cinema_lobby", "amusement": "amusement_wheel", "conference": "conference_expo"}
 	ok(Goals.DIRECTIONS.keys().all(func(th: String) -> bool: return ParkTree.node(th + "_branch")["parents"] == [deep[th]] and ParkTree.node(deep[th])["points"] == 2),
 		"Branch out: hangs off each theme's 2-✦ main-line node")
+	# Every Branch out quest can be met with what the theme's own other nodes unlock (cinema has only 2 attractions).
+	for th: String in Goals.DIRECTIONS:
+		var bm := ParkMap.new()
+		for id: String in ParkTree.nodes():
+			if ParkTree.node(id)["chapter"] == th and id != th + "_branch":
+				for g: Dictionary in ParkTree.node(id)["gets"]:
+					if g["type"] == "build":
+						for b: String in g["ids"]:
+							for k in 3:
+								put(bm, b)
+		ok(ParkTree.met(ParkTree.node(th + "_branch")["quests"][0], bm), "Branch out can be met: " + th)
+	var cm := ParkMap.new()
+	for k in 3:
+		put(cm, "cin_room")
+	ok(ParkTree.met(ParkTree.node("cinema_branch")["quests"][0], cm), "cinema Branch out: 3 screen rooms do it")
 
 	# No soft-lock: from a fresh park, claiming whatever is claimable in random orders (with random drops), an unpaid
 	# ✦ earner in the open chapters is always reachable without spending ✦.

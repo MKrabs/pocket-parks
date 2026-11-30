@@ -9,6 +9,8 @@ and the game shows the latest entry in its "What's new" card.
 ### Changed
 - **Branch out** (opens your second theme) now sits deeper in your first theme: it comes after the
   second big building on the main line (the Wall Habitat in the zoo), 4 ✦ in.
+- **Cinema's Branch out can now be finished:** it asks for 3 attractions (screen rooms count again) instead of
+  3 different ones, which the cinema doesn't have.
 - **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
   The park stays closed (no guests, no groups from friends) until you open the gate.
   Existing parks are not affected.
