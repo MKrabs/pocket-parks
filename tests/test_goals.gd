@@ -65,6 +65,8 @@ func _initialize() -> void:
 	screen.open_pin("start_open")
 	var go: Button = screen.card.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Open the gate").front()
 	ok(go != null and not sim.open, "goal 4's card has Open the gate")
+	var row: Node = screen.card.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Close").front().get_parent()
+	ok((row.get_child(-1) as Button).text == "Open in tree", "Open in tree is last in the row, so Close stays put when it goes")
 	go.pressed.emit()
 	ok(sim.open, "the gate opens")
 	screen.back()

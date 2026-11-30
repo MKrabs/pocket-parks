@@ -589,13 +589,16 @@ func _fill_card() -> void:
 					sim.tree.pin(card_id)
 				changed.emit()
 				_fill_card.call_deferred()))
-	if pin_mode:
-		buttons.add_child(_button("Open in tree", open_in_tree))
 	if info["drop"]:
 		buttons.add_child(_button("Drop theme", func() -> void:
 			_confirm_drop = true
 			_fill_card()))
 	buttons.add_child(_button("Close", _close_card))
+	if pin_mode:  # last, at the right edge: it goes away on click and nothing before it moves
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buttons.add_child(gap)
+		buttons.add_child(_button("Open in tree", open_in_tree))
 
 func _text(s: String, size: int, bold := false, alpha := 1.0) -> Label:
 	var l := Label.new()
