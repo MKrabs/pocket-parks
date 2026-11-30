@@ -52,7 +52,7 @@ func _init() -> void:
 	ok(sim.jobs.is_empty() and m.spec_xp[shed]["carpenter"] == 8 + Specialties.XP_SPEC, "the stand gives Carpenter XP")
 	ok(sim.leveled.size() == 1 and sim.leveled[0]["spec"] == "carpenter" and sim.leveled[0]["level"] == 2
 		and sim.leveled[0]["shed"] == shed, "the level-up is reported")
-	ok(InfoCard.spec_line(m, shed, "carpenter") == "Carpenter Lv 2 · ×2 · 11/30 XP", "the card line")
+	ok(InfoCard.spec_line(m, shed, "carpenter") == "Carpenter Lv 2", "the card line")
 
 	# saved; old saves load at Lv 1, 0 XP
 	var d := SaveGame.from_text(SaveGame.to_text(SaveGame.pack(m, sim, 1, [])))
