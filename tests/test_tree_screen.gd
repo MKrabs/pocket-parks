@@ -84,7 +84,8 @@ func _initialize() -> void:
 	screen.back()
 	ok(screen.card_id == "", "Esc closes")
 
-	# chapter switches between chapters of different ring counts: the new one comes in ring by ring from the centre
+	# chapter switches between chapters of different ring counts: the new one comes in ring by ring from the centre,
+	# lines first
 	s2.tree.opened.append("zoo")
 	for to: String in ["start", "park", "zoo", "park"]:  # 7 → 6 → 7 → 4 → 7 rings
 		var from := screen.chapter
@@ -103,12 +104,16 @@ func _initialize() -> void:
 				var d: int = screen._depth[id]
 				if a < last.get(id, 0.0) - 0.001:
 					bad = "%s fades out again after the build" % id
-				if built and not screen._switch.is_empty() and absf(a - TreeMotion.onion_alpha(d - 1, k, true)) > 0.001:
+				if built and not screen._switch.is_empty() and absf(a - TreeMotion.node_in(d - 1, k)) > 0.001:
 					bad = "%s (ring %d) alpha %.2f off its ring's time" % [id, d, a]
 				for o: String in screen._dots:
 					if screen._depth[o] > d and screen._dots[o].modulate.a > a + 0.001:
 						bad = "%s (ring %d) ahead of %s (ring %d)" % [o, screen._depth[o], id, d]
 				last[id] = a
+			for key: Array in screen._lines:  # a node only shows once every line into it has drawn all the way
+				var into := String(key[1]).trim_prefix("knot:")
+				if screen._dots[into].modulate.a > 0.0 and screen._lines[key].grow < 1.0:
+					bad = "%s fades in before its line from %s arrives" % [into, key[0]]
 			built = true
 		ok(bad == "", "%s → %s: %s" % [from, to, bad])
 		ok(screen.chapter == to and screen._dots.values().all(func(n: Node) -> bool: return n.modulate.a == 1.0),

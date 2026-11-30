@@ -18,6 +18,7 @@ const REVEAL_TIME := 0.8
 const CLAIM_END := REVEAL_AT + REVEAL_TIME
 const RING_STEP := 0.14  # chapter switch: s between one ring and the next
 const RING_FADE := 0.3  # s one ring takes to fade
+const LINE_IN := 0.18  # chapter switch, coming in: s a ring's lines take to draw from parent to child
 
 static func _k(t: float, at: float, dur: float) -> float:
 	return clampf((t - at) / dur, 0.0, 1.0)
@@ -50,6 +51,19 @@ static func onion_alpha(order: int, t: float, coming_in: bool) -> float:
 ## Length of one half of the switch for a chapter with `ring_count` rings.
 static func onion_time(ring_count: int) -> float:
 	return maxi(ring_count - 1, 0) * RING_STEP + RING_FADE
+
+## Coming in, lines first: the lines into ring `order` (0 = innermost) draw from their parent to the child, 0..1, one
+## ring after another, so the lines run on outward without a pause.
+static func line_in(order: int, t: float) -> float:
+	return _k(t, order * LINE_IN, LINE_IN)
+
+## A node's alpha coming in: it fades in once its line has arrived.
+static func node_in(order: int, t: float) -> float:
+	return _k(t, (order + 1) * LINE_IN, RING_FADE)
+
+## Length of the coming-in half for a chapter with `ring_count` rings.
+static func appear_time(ring_count: int) -> float:
+	return ring_count * LINE_IN + RING_FADE
 
 ## A fuse burning from a to b: lit (solid, warm) up to k, the dotted cord beyond, and a spark at the burn point.
 static func draw_burning(ci: CanvasItem, a: Vector2, b: Vector2, k: float) -> void:
