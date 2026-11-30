@@ -19,6 +19,7 @@ const CORAL := Color("#E9A99C")     # warnings, invalid placement
 const SKY := Color("#B9CFE6")       # selection, hover
 const CLOUD := Color("#FBF7EF")     # cloud puffs (warm off-white)
 const CLOUD_SHADOW := Color("#E7DFD3")  # underside of a puff
+const NIGHT := Color("#55607A")     # the park tree's night sky (a soft dusk blue, not black)
 # Animals (Animals.ALL): one body colour each, soft enough to sit with the rest.
 const OTTER := Color("#A88A70")
 const CAPYBARA := Color("#C9A27A")
