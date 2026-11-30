@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # gd: the one way agents and humans drive Godot here.
 #   ./gd check              import + run every tests/test_*.gd headless, then time every tests/show_*.gd
-#                           (mean frame ms over the budget, FRAME_BUDGET_MS default 4, fails); non-zero on any failure
+#                           (fails if the mean frame is over FRAME_BUDGET_MS, default 4, or the worst over
+#                           FRAME_WORST_MS, default 16); non-zero on any failure
 #   ./gd frame script       "mean worst" CPU ms per frame of a show script, 120 headless frames
 #   ./gd shot [out] [sec] [script]
 #                           render offscreen (xvfb), save the frame after `sec` seconds (default 1)
@@ -17,6 +18,7 @@ cd "$(dirname "$0")"
 G="${GODOT:-$HOME/Downloads/Godot_v4.6.2-stable_linux.x86_64}"
 [ -x "$G" ] || { echo "gd: Godot not found at $G (set GODOT=...)" >&2; exit 3; }
 BUDGET="${FRAME_BUDGET_MS:-4}"  # mean CPU ms per frame a show script may take headless (./gd check)
+WORST="${FRAME_WORST_MS:-16}"   # its longest single frame (one 60 fps frame)
 fail_on_errors() { ! grep -E 'SCRIPT ERROR|Parse Error|Failed to load script|FAIL' ; }
 
 case "${1:-}" in
@@ -29,12 +31,13 @@ case "${1:-}" in
         echo "FAIL $t (rc=$trc)"; grep -E 'ERROR|FAIL|Error' <<<"$out" | head -20; rc=1
       else echo "ok   $t"; fi
     done
-    # Draw budget: every show script, 120 headless frames each (4 at a time); an over-budget one gets a second,
-    # solo run before it fails, so a busy machine alone doesn't fail the check.
+    # Draw budget: every show script, 120 headless frames each (4 at a time); an over-budget one (mean or worst)
+    # gets a second, solo run before it fails, so a busy machine alone doesn't fail the check.
     while read -r s mean worst; do
-      over() { awk -v m="$1" -v b="$BUDGET" 'BEGIN { exit !(m == "" || m > b) }'; }
-      if over "$mean"; then read -r mean worst < <("$0" frame "res://$s"); fi
-      if over "$mean"; then echo "FAIL $s frame mean ${mean:-none} ms over the ${BUDGET} ms budget (worst ${worst:-?})"; rc=1
+      over() { awk -v m="$1" -v w="$2" -v b="$BUDGET" -v x="$WORST" 'BEGIN { exit !(m == "" || w == "" || m > b || w > x) }'; }
+      if over "$mean" "$worst"; then read -r mean worst < <("$0" frame "res://$s"); fi
+      if over "$mean" "$worst"; then
+        echo "FAIL $s frame mean ${mean:-none} ms, worst ${worst:-none} ms (budget: mean ${BUDGET}, worst ${WORST})"; rc=1
       else echo "ok   $s frame mean $mean ms, worst $worst ms"; fi
     done < <(ls tests/show_*.gd | xargs -P 4 -I{} sh -c 'echo "{} $("$0" frame res://{})"' "$0" | sort)
     exit $rc ;;

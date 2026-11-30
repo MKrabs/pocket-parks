@@ -33,7 +33,8 @@ Parked stays parked.
 ## Running and checking
 ```bash
 ./gd check          # headless: every tests/test_*.gd must pass, every tests/show_*.gd must stay under the frame
-                    # budget (mean 4 ms CPU per frame, FRAME_BUDGET_MS). Run it before every commit.
+                    # budget (mean 4 ms CPU per frame, FRAME_BUDGET_MS; worst frame 16 ms, FRAME_WORST_MS).
+                    # Run it before every commit.
 ./gd demo res://tests/show_x.gd  # a show script in a window, fps + worst frame readout at the top
 ./gd shot out.png   # offscreen render of the main scene (xvfb), then look at the PNG
 ./gd run            # play it in a window (humans)

@@ -12,7 +12,7 @@ The owner is sitting with you and reads every line, so keep it short and concret
 - For a `review` ticket: run `cd .claude/worktrees/<ID> && ./gd check`. If it fails, say so first.
 - Check the change against the ticket's acceptance criteria and `docs/design/game.md`. Note anything missing
   or anything the worker guessed that is really a product decision.
-- With a demo: the handoff's `Frame:` line (or `./gd check`'s line for the show script). Over 4 ms mean, or missing,
+- With a demo: the handoff's `Frame:` line (or `./gd check`'s line for the show script). Over 4 ms mean, worst over 16 ms, or missing,
   say so first, before the owner opens the demo.
 
 ## 2. Show
