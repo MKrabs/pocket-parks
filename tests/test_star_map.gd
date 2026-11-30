@@ -40,6 +40,9 @@ func _init() -> void:
 	var pulsing := s1.filter(func(s: Dictionary) -> bool: return s.pulse).size()
 	ok(pulsing > s1.size() * 0.05 and pulsing < s1.size() * 0.15, "about 10% pulse (%d of %d)" % [pulsing, s1.size()])
 
+	var mesh := StarMap.star_mesh(s1.slice(0, 2))
+	ok(mesh.get_surface_count() == 1 and mesh.surface_get_arrays(0)[Mesh.ARRAY_VERTEX].size() % 3 == 0, "stars bake into one triangle mesh")
+
 	var keep: Array[Vector2] = [Vector2.ZERO, Vector2(250, 0), Vector2(-250, 120), Vector2(0, -260)]
 	var rng := RandomNumberGenerator.new()
 	var found := 0

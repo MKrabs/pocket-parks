@@ -15,6 +15,7 @@ const DRAG_THRESHOLD := 6.0  # screen px; less movement than this is a click
 const SKY_PAD := 1400.0  # ponytail: stars cover bounds + this, enough for 1280 px at zoom 0.5; derive from the view if windows grow
 const STAR_DENSITY := 1.0 / 2600.0  # stars per map px²
 const PULSE_SHARE := 0.1
+const PULSE_GROUPS := 12  # pulsing stars share a few rhythms, so each group is one cached mesh with its own fade
 const CONST_EVERY := Vector2(20.0, 40.0)  # s between background constellations
 const CONST_FADE := 1.0  # s in and s out
 const CONST_LIFE := 4.0  # s from first to last light
@@ -28,6 +29,7 @@ var bounds := Rect2(-600, -400, 1200, 800):
 	set(v):
 		bounds = v
 		_stars = make_stars(sky_seed, bounds.grow(MARGIN + SKY_PAD))
+		_build_sky()
 		pan = pan
 var keep_clear: Array[Vector2] = []  # map points (tree nodes) constellations stay away from
 var keep_clear_radius := 90.0
@@ -42,7 +44,12 @@ var pan := Vector2.ZERO:  # the map point at the centre of the screen
 var next_constellation := 0.0  # s until the next one; set in _ready, a demo may shorten it
 
 var _stars: Array[Dictionary] = []
-var _sky := Node2D.new()
+var _sky := Node2D.new()  # glow + still stars: drawn once per bounds, then only moved by `world`
+var _pulse: Array[Node2D] = []  # one node per pulse group; per frame only its modulate changes
+var _live := Node2D.new()  # the constellation, redrawn only while it is lit
+var _live_lit := false
+var _glow_mesh: ArrayMesh
+var _still_mesh: ArrayMesh
 var _t := 0.0
 var _const := PackedVector2Array()
 var _const_age := 0.0
@@ -55,9 +62,16 @@ var _tween: Tween
 func _ready() -> void:
 	_rng.seed = sky_seed
 	next_constellation = _rng.randf_range(CONST_EVERY.x, CONST_EVERY.y) if next_constellation <= 0.0 else next_constellation
-	bounds = bounds
 	_sky.draw.connect(_draw_sky)
 	world.add_child(_sky)
+	for g in PULSE_GROUPS:
+		var n := Node2D.new()
+		n.draw.connect(func() -> void: n.draw_mesh(n.get_meta("mesh"), null))
+		_pulse.append(n)
+		world.add_child(n)
+	_live.draw.connect(_draw_live)
+	world.add_child(_live)
+	bounds = bounds
 	world.add_child(content)
 	add_child(world)
 	get_viewport().size_changed.connect(_apply)
@@ -111,8 +125,7 @@ static func make_stars(s: int, area: Rect2) -> Array[Dictionary]:
 			"r": 2.4 if roll > 0.95 else (1.6 if roll > 0.75 else 1.0),
 			"a": rng.randf_range(0.45, 1.0),
 			"pulse": rng.randf() < PULSE_SHARE,
-			"phase": rng.randf() * TAU,
-			"speed": rng.randf_range(0.8, 1.6),  # rad/s: a 4–8 s breath
+			"group": rng.randi() % PULSE_GROUPS,
 		})
 	return out
 
@@ -170,28 +183,83 @@ func _process(delta: float) -> void:
 		_const_age += delta
 		if _const_age > CONST_LIFE:
 			_const = PackedVector2Array()
-	_sky.queue_redraw()
+	for g in _pulse.size():
+		_pulse[g].modulate.a = 0.55 + 0.45 * sin(_t * pulse_speed(g) + g * 2.4)
+	if not _const.is_empty() or _live_lit:
+		_live.queue_redraw()
+
+static func pulse_speed(g: int) -> float:
+	return 0.8 + 0.8 * fposmod(g * 0.618, 1.0)  # rad/s: a 4–8 s breath
 
 func _draw() -> void:
 	draw_rect(Rect2(Vector2.ZERO, _view()), Palette.DEEP_NIGHT)
 
-func _draw_sky() -> void:
-	var glow := Palette.NIGHT
-	for i in 30:  # a soft round glow behind the centre (many faint rings, no visible steps)
-		glow.a = 0.045
-		_sky.draw_circle(Vector2.ZERO, 1100.0 - i * 35.0, glow)
+## Triangles for `stars` (small fans; alpha in the vertex colour), one draw call however many there are.
+static func star_mesh(stars: Array) -> ArrayMesh:
+	var v := PackedVector2Array()
+	var col := PackedColorArray()
 	var c := Palette.STAR
+	for s in stars:
+		c.a = s.a
+		var n := 6 if s.r < 1.2 else (8 if s.r < 2.0 else 10)  # few sides: these are 2–5 px dots
+		for i in n:
+			v.append_array([s.pos, s.pos + Vector2.from_angle(TAU * i / n) * s.r, s.pos + Vector2.from_angle(TAU * (i + 1) / n) * s.r])
+			col.append_array([c, c, c])
+	return _mesh(v, col)
+
+## The soft round glow behind the centre: rings fading out to 1100 px, the same curve as 30 stacked 4.5% discs.
+static func glow_mesh() -> ArrayMesh:
+	var v := PackedVector2Array()
+	var col := PackedColorArray()
+	var a := func(r: float) -> Color:
+		var c := Palette.NIGHT
+		c.a = 1.0 - pow(0.955, clampf((1100.0 - r) / 35.0 + 1.0, 0.0, 30.0)) if r <= 1100.0 else 0.0
+		return c
+	for ring in 44:
+		var r0 := ring * 25.0
+		var r1 := r0 + 25.0
+		for i in 64:
+			var d0 := Vector2.from_angle(TAU * i / 64.0)
+			var d1 := Vector2.from_angle(TAU * (i + 1) / 64.0)
+			v.append_array([d0 * r0, d0 * r1, d1 * r1, d0 * r0, d1 * r1, d1 * r0])
+			col.append_array([a.call(r0), a.call(r1), a.call(r1), a.call(r0), a.call(r1), a.call(r0)])
+	return _mesh(v, col)
+
+static func _mesh(v: PackedVector2Array, col: PackedColorArray) -> ArrayMesh:
+	var arr := []
+	arr.resize(Mesh.ARRAY_MAX)
+	arr[Mesh.ARRAY_VERTEX] = v
+	arr[Mesh.ARRAY_COLOR] = col
+	var m := ArrayMesh.new()
+	if not v.is_empty():
+		m.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arr)
+	return m
+
+func _build_sky() -> void:
+	if not _glow_mesh:
+		_glow_mesh = glow_mesh()
+	_still_mesh = star_mesh(_stars.filter(func(s: Dictionary) -> bool: return not s.pulse))
+	_sky.queue_redraw()
+	for g in _pulse.size():
+		_pulse[g].set_meta("mesh", star_mesh(_stars.filter(func(s: Dictionary) -> bool: return s.pulse and s.group == g)))
+		_pulse[g].queue_redraw()
+
+func _draw_sky() -> void:
+	_sky.draw_mesh(_glow_mesh, null)
+	_sky.draw_mesh(_still_mesh, null)
+
+func _draw_live() -> void:
 	var lit := clampf(minf(_const_age, CONST_LIFE - _const_age) / CONST_FADE, 0.0, 1.0) if not _const.is_empty() else 0.0
-	for s in _stars:
-		c.a = s.a * (0.55 + 0.45 * sin(_t * s.speed + s.phase) if s.pulse else 1.0)
-		_sky.draw_circle(s.pos, s.r, c)
-	if lit > 0.0:
-		var line := Palette.STAR_LINE
-		line.a = 0.4 * lit
-		_sky.draw_polyline(_const, line, 1.0 / zoom, true)
-		c.a = 0.5 * lit
-		for p in _const:
-			_sky.draw_circle(p, 2.6, c)
+	_live_lit = lit > 0.0
+	if not _live_lit:
+		return
+	var line := Palette.STAR_LINE
+	line.a = 0.4 * lit
+	_live.draw_polyline(_const, line, 1.0 / zoom, true)
+	var c := Palette.STAR
+	c.a = 0.5 * lit
+	for p in _const:
+		_live.draw_circle(p, 2.6, c)
 
 # --- input ---
 
