@@ -22,7 +22,7 @@ func _ready() -> void:
 	var args := OS.get_cmdline_user_args()
 	budget = "--budget" in args
 	if not budget and not "--fps" in args:
-		set_process(false)  # freed at the end of the frame; _process could still run once before that
+		set_process(false)  # queue_free is deferred: without this, _process can still run once with no _label
 		queue_free()
 		return
 	process_mode = Node.PROCESS_MODE_ALWAYS
