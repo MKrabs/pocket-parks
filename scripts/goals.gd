@@ -1,20 +1,21 @@
 class_name Goals
 extends RefCounted
-# The first-start goals (docs/design/game.md → First start): six steps, one at a time, each with a reward and a
-# caretaker line. Pure logic: done() reads the map and the sim, check() pays and moves on. Saved with the park.
+# The first-start goals (docs/design/game.md → First start): six steps, one at a time, each with a caretaker line.
+# They are chapter 1 of the park tree: done() is its goal quests, follow() moves on as its nodes are claimed (the tree
+# pays the rewards). Saved with the park.
 
 const LIST := [
-	{"text": "Repair the gate", "money": 50,
+	{"text": "Repair the gate",
 		"line": "Oh, hello! The gate's seen better days. Click its pin and fix it up?"},
-	{"text": "Connect the gate to the path", "xp": 10,
+	{"text": "Connect the gate to the path",
 		"line": "Lovely! Now fill the holes in the path, so guests can reach the pond."},
-	{"text": "Build a snack stand", "money": 60,
+	{"text": "Build a snack stand",
 		"line": "Guests get peckish. A snack stand beside the path would do nicely."},
-	{"text": "Open the gate", "xp": 20,
+	{"text": "Open the gate",
 		"line": "All tidy, I think. Shall we open the gate?"},
-	{"text": "Plant a tree beside a path", "money": 50,
+	{"text": "Plant a tree beside a path",
 		"line": "Here they come! A tree by the path makes a stroll sweeter. Press C to see the charm."},
-	{"text": "Open the park tree", "xp": 30,
+	{"text": "Open the park tree",
 		"line": "Everything to come is in your park tree. Click the ✦ by your park's name, or press P."},
 ]
 const FAREWELL := "It's yours now."
@@ -46,22 +47,19 @@ func done(i: int, map: ParkMap, sim: ParkSim) -> bool:
 		5: return sim.tree.facts.has("book")  # TreeScreen.open() notes it
 	return true
 
-## The current goal is met: pay its reward into the sim and move on. True if it did.
-func check(map: ParkMap, sim: ParkSim) -> bool:
-	if finished() or not done(step, map, sim):
+## Ch. 1 of the park tree drives the goals: the step is how many of its nodes are claimed, in order. True if it moved.
+func follow(t: ParkTree) -> bool:
+	if finished():
 		return false
-	sim.money += LIST[step].get("money", 0)
-	sim.xp += LIST[step].get("xp", 0)
-	step += 1
+	var n := 0
+	for id: String in ParkTree.DATA["start"]:
+		if not id in t.claimed:
+			break
+		n += 1
+	if n <= step:
+		return false
+	step = n
 	return true
-
-## Skip: every goal counts as done, no rewards. The park opens (nobody could open it otherwise).
-func skip(sim: ParkSim) -> void:
-	step = LIST.size()
-	sim.open_park()
-
-func reward_text(i: int) -> String:
-	return "$%d" % LIST[i]["money"] if LIST[i].has("money") else "%d XP" % LIST[i]["xp"]
 
 func state() -> Dictionary:
 	return {"step": step, "fresh": fresh, "warned": warned}

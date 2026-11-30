@@ -61,7 +61,6 @@ var _struck := false    # we did a crime in person this (live) visit: Back home 
 var _walking_out := false
 var _present: Array = []  # names of the characters in our park but ours, last frame (arrive / leave toasts)
 var goals := Goals.new()  # first-start goals; all done for tests, shots and saves from before them
-var goal_card := GoalCard.new()
 const LINE_EVERY := 20.0  # s between repeats of the caretaker's line while a goal waits
 const KEEPER_AT := Vector2(0.0, 2.0)  # the caretaker stands beside the gate, off the path (cells)
 var _line_in := 1.0  # s until the caretaker says the current goal's line
@@ -79,7 +78,9 @@ func _unhandled_key_input(event: InputEvent) -> void:
 		elif k.physical_keycode == KEY_P:
 			tree_screen.close()
 		return
-	if k.physical_keycode == KEY_P and not visiting:
+	if tree_screen.pin_mode and k.physical_keycode == KEY_ESCAPE:
+		tree_screen.back()  # a pin's card
+	elif k.physical_keycode == KEY_P and not visiting:
 		tree_screen.open()
 	elif k.physical_keycode in [KEY_ENTER, KEY_KP_ENTER]:
 		chat.open()
@@ -207,17 +208,14 @@ func _ready() -> void:
 	tree_screen.sim = sim
 	tree_screen.changed.connect(func() -> void:
 		bar.fill()  # a claim, pick or drop changes what may be built
+		hud.pin_bar.show_pins(sim.tree)
 		save())
+	hud.pin_bar.pressed.connect(func(id: String) -> void:
+		if not visiting:
+			tree_screen.open_pin(id))
 	hud.set_identity(net.park_name, IdentityCard.colour_of(net.colour))
-	hud.goal_card = goal_card
-	goal_card.open_pressed.connect(sim.open_park)
-	goal_card.skip_pressed.connect(func() -> void:
-		goals.skip(sim)
-		if net.nick == "":
-			open_identity("Name your park")
-		_goal_changed())
 	add_child(hud)
-	goal_card.show_goal(goals)
+	hud.pin_bar.show_pins(sim.tree)
 	hud.visit.visible = goals.finished()
 	if not goals.finished():
 		walkers.keeper = {"pos": Vector2(sim._entrance) + KEEPER_AT}
@@ -373,13 +371,14 @@ func _process(delta: float) -> void:
 		cam.position = cam.position.lerp(at, 1.0 - exp(-FOLLOW_RATE * delta))
 		_chasing = not me["path"].is_empty() or cam.position.distance_to(at) > 2.0
 
-## First-start goals: pay and move on when the current one is met (goal 1 then asks for the park's name), and the
-## caretaker says the waiting goal's line every LINE_EVERY s.
+## First-start goals: they move on as chapter 1's nodes are claimed (from their pins or the tree; claiming the gate
+## then asks for the park's name), and the caretaker says the waiting goal's line every LINE_EVERY s.
 func _tick_goals(delta: float) -> void:
 	if goals.finished():
 		return
-	if goals.check(zoo.map, sim):
-		if goals.step == 1:
+	var was := goals.step
+	if goals.follow(sim.tree):
+		if was == 0:
 			open_identity("Name your park")
 		_goal_changed()
 		return
@@ -389,7 +388,6 @@ func _tick_goals(delta: float) -> void:
 		walkers.say(WalkerView.KEEPER, Goals.LIST[goals.step]["line"])
 
 func _goal_changed() -> void:
-	goal_card.show_goal(goals)
 	hud.visit.visible = goals.finished()
 	_line_in = 0.8
 	save()

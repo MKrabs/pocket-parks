@@ -5,6 +5,7 @@ extends RefCounted
 # it spends those and pays its gets. ✦ (park points) come from level-ups and mission nodes. update() reads the map.
 
 const MAX_THEMES := 2
+const MAX_PINS := 3  # nodes followed under the park name
 # cap(key) before any node raises it.
 const BASE := {"building_level": 1, "sheds": 1, "specialties": 0, "plots": 0, "variants": 0, "visit": 0}
 const TITLES := {"start": "A fresh start", "park": "Your park"}  # theme chapters: Goals.DIRECTIONS[t][0]
@@ -263,6 +264,7 @@ var quests: Dictionary = {}  # "node id/quest index" -> true: map quests seen me
 var facts: Dictionary = {}  # FACTS kind -> best value noted
 var caught := false  # a bad actor caught in your own park
 var got_away := false  # a thief we sent got away: set only once the player closed the notice about it
+var pins: Array[String] = []  # followed under the park name (PinBar); ch. 1's next node pins itself
 var got_away_pending := ""  # the park a thief we sent got away from, until GotAwayNotice has told us ("" = none)
 
 ## Every node: id -> {chapter, kind, name, parents, all, quests, points, money, after, gets, icon, badge}.
@@ -357,6 +359,8 @@ func claim(id: String, sim: ParkSim = null) -> bool:
 	if sim:
 		sim.money -= d["money"]
 	claimed.append(id)
+	pins.erase(id)
+	auto_pin()
 	for g: Dictionary in d["gets"]:
 		match g["type"]:
 			"points", "money", "xp":
@@ -404,6 +408,7 @@ func drop_theme(t: String) -> void:
 		if node(k.get_slice("/", 0))["chapter"] == t:
 			quests.erase(k)
 	opened.erase(t)
+	pins.assign(pins.filter(func(id: String) -> bool: return node(id)["chapter"] != t))
 	if not t in dropped:
 		dropped.append(t)
 
@@ -429,6 +434,32 @@ func bar_ids() -> Array:
 					if not b in out:
 						out.append(b)
 	return out
+
+func _init() -> void:
+	auto_pin()
+
+## Follow `id` under the park name: false when it's claimed, already pinned or the pins are full.
+func pin(id: String) -> bool:
+	if node(id).is_empty() or id in claimed or id in pins or pins.size() >= MAX_PINS:
+		return false
+	pins.append(id)
+	return true
+
+## The pins still to work on (a node claimed some other way drops out).
+func pinned() -> Array[String]:
+	return pins.filter(func(id: String) -> bool: return not id in claimed)
+
+func unpin(id: String) -> void:
+	pins.erase(id)
+
+## A fresh start pins its next unclaimed node itself, in turn, first in the list (pushing the oldest pin out if full).
+func auto_pin() -> void:
+	for id: String in DATA["start"]:
+		if not id in claimed:
+			if not id in pins:
+				pins.push_front(id)
+				pins.resize(mini(pins.size(), MAX_PINS))
+			return
 
 ## A capability's value (building_level, sheds, specialties, plots, variants, visit) from the claimed nodes.
 func cap(key: String) -> int:
@@ -531,7 +562,7 @@ func frozen(id: String) -> bool:
 func state() -> Dictionary:
 	return {"points": points, "level": level, "chapters": opened.duplicate(), "dropped": dropped.duplicate(),
 		"claimed": claimed.duplicate(), "paid": paid.keys(), "quests": quests.keys(), "facts": facts.duplicate(),
-		"caught": caught, "got_away": got_away, "got_away_pending": got_away_pending}
+		"caught": caught, "got_away": got_away, "got_away_pending": got_away_pending, "pins": pinned()}
 
 ## A tree from state(); unknown chapters and nodes are dropped, so an older or newer save still loads.
 static func of(d: Dictionary) -> ParkTree:
@@ -564,4 +595,9 @@ static func of(d: Dictionary) -> ParkTree:
 	p.caught = d.get("caught", false) == true
 	p.got_away = d.get("got_away", false) == true
 	p.got_away_pending = str(d.get("got_away_pending", ""))
+	p.pins.clear()
+	for id: Variant in d.get("pins", []):
+		if id is String:
+			p.pin(id)
+	p.auto_pin()
 	return p
