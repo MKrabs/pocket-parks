@@ -83,6 +83,10 @@ func opens_at(id: String) -> int:
 		return 1 if tree and ParkLevel.opens("fences", Buildings.get_def(id)["habitat"]) > 1 and not tree.gives("build", id) else 0
 	return 1 if Buildings.family(id).find(id) > cap("variants") else 0
 
+## Building `id` is from a dropped theme: the placed ones keep working, but no new ones and no upgrades.
+func frozen(id: String) -> bool:
+	return tree != null and not tree.dropped.is_empty() and tree.frozen(id)
+
 ## Animal `a` waits for the park tree (one the old levels gated, not yet got from a theme node).
 func animal_locked(a: String) -> bool:
 	return tree != null and ParkLevel.opens("animals", a) > 1 and not tree.gives("animal", a)
@@ -94,6 +98,8 @@ func specs(shed: Vector2i) -> Array:
 func spec_choices(shed: Vector2i) -> Array:
 	var free := specs(shed).size() < cap("specialties")
 	var offered := Specialties.for_theme(Buildings.active)
+	for t: String in tree.themes() if tree else []:  # the park's themes bring their own specialties
+		offered += Specialties.for_theme(t)
 	return Specialties.ALL.keys().filter(func(s: String) -> bool: return s in specs(shed) or (free and s in offered))
 
 ## Pick `s` for the builder at `shed`, or drop it if it already has it. False if no slot is free.
@@ -296,7 +302,7 @@ func on_unowned(id: String, cell: Vector2i, rot := 0) -> bool:
 	return footprint(id, cell, rot).any(func(c: Vector2i) -> bool: return IsoGrid.in_bounds(c) and not owns(c))
 
 func can_place(id: String, cell: Vector2i, rot := 0) -> bool:
-	return fits(id, cell, rot) and money >= Buildings.get_def(id)["cost"] and shed_needs(id) == 0 and opens_at(id) == 0
+	return fits(id, cell, rot) and money >= Buildings.get_def(id)["cost"] and shed_needs(id) == 0 and opens_at(id) == 0 and not frozen(id)
 
 func place(id: String, cell: Vector2i, rot := 0) -> bool:
 	if not can_place(id, cell, rot):
@@ -413,7 +419,7 @@ func upgrade_needs(origin: Vector2i) -> int:
 
 func can_upgrade(origin: Vector2i) -> bool:
 	var c := upgrade_cost(origin)
-	return c >= 0 and money >= c and upgrade_needs(origin) == 0
+	return c >= 0 and money >= c and upgrade_needs(origin) == 0 and not frozen(buildings[origin])
 
 func upgrade(origin: Vector2i) -> bool:
 	if not can_upgrade(origin):

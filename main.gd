@@ -66,7 +66,8 @@ const LINE_EVERY := 20.0  # s between repeats of the caretaker's line while a go
 const KEEPER_AT := Vector2(0.0, 2.0)  # the caretaker stands beside the gate, off the path (cells)
 var _line_in := 1.0  # s until the caretaker says the current goal's line
 
-## T cycles the active theme (park → zoo → festival → cinema → amusement → conference); the build bar follows, placed buildings stay.
+## T (debug) cycles the active theme (park → zoo → festival → cinema → amusement → conference): a theme shows its whole
+## pack in the bar, "park" the neutral pack + the tree's nodes; placed buildings stay.
 ## Esc leaves place mode, or closes the card in Select mode. 1/2/3 while placing pick a size variant.
 func _unhandled_key_input(event: InputEvent) -> void:
 	var k := event as InputEventKey
@@ -145,7 +146,7 @@ func _ready() -> void:
 			goals.fresh = true
 	else:
 		goals = Goals.of(saved.get("goals", {}))
-		Buildings.use(saved["theme"])
+		Buildings.use("park")  # the bar is the neutral pack + the tree; the saved theme went into the tree (SaveGame.restore)
 		sim = SaveGame.restore(saved, zoo.map)
 		hud.day = saved["day"]
 		bar.stolen.assign(saved["stolen"].filter(func(id: Variant) -> bool: return id is String and not Buildings.get_def(id).is_empty()))
@@ -204,7 +205,9 @@ func _ready() -> void:
 		if not visiting:
 			tree_screen.toggle())
 	tree_screen.sim = sim
-	tree_screen.changed.connect(save)
+	tree_screen.changed.connect(func() -> void:
+		bar.fill()  # a claim, pick or drop changes what may be built
+		save())
 	hud.set_identity(net.park_name, IdentityCard.colour_of(net.colour))
 	hud.goal_card = goal_card
 	goal_card.open_pressed.connect(sim.open_park)
@@ -213,10 +216,6 @@ func _ready() -> void:
 		if net.nick == "":
 			open_identity("Name your park")
 		_goal_changed())
-	goal_card.picked.connect(func(theme: String) -> void:
-		goals.choose(theme)
-		net.theme = theme
-		bar.fill())
 	add_child(hud)
 	goal_card.show_goal(goals)
 	hud.visit.visible = goals.finished()
@@ -240,7 +239,7 @@ func _ready() -> void:
 	seen_version = Changelog.version()
 	net.sim = sim
 	net.map = zoo.map
-	net.theme = Buildings.active
+	net.theme = Buildings.active if sim.tree.themes().is_empty() else sim.tree.themes()[0]
 	net.map_changed.connect(func() -> void:
 		if live:
 			_visit_zoo.rebuild())

@@ -30,6 +30,7 @@ func _init() -> void:
 	for i in 30:
 		sim.step()
 	ok(not sim.jobs.is_empty() and sim.builders[0]["state"] != "home", "a builder on its way to a site")
+	Buildings.use("park")  # parks save in the neutral pack now; a theme save would be migrated into the tree (TREE3)
 	var saved := SaveGame.pack(m, sim, 4, ["pond"])
 
 	var path := "user://test_save_%d.json" % OS.get_process_id()

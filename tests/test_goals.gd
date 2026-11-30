@@ -1,6 +1,6 @@
 extends SceneTree
 # First-start goals (docs/design/game.md → First start): each completes from map/sim state, rewards pay once,
-# goal 6 switches the theme and keeps the park, Skip marks all done, progress survives a save.
+# goal 6 is opening the park tree, Skip marks all done, progress survives a save.
 
 var failed := false
 func ok(cond: bool, msg: String) -> void:
@@ -60,24 +60,24 @@ func _initialize() -> void:
 	map.place("park_tree", Vector2i(11, 10))
 	sim.load_map(map)
 	pay.call("tree", 50, 0)
-	ok(main.goal_card.picker.visible, "goal 6 shows the direction picker")
 
-	# 6: choose a direction
-	var built := map.buildings.duplicate()
-	main.goal_card.picked.emit("festival")
-	ok(Buildings.active == "festival" and Buildings.ids().has("fest_truck"), "the build bar is the festival's")
-	ok(map.buildings == built and built.values().all(func(id: String) -> bool: return not Buildings.get_def(id).is_empty()), "the built park stays")
-	pay.call("direction", 0, 30)
-	ok(g.finished() and not main.goal_card.visible and not main.goal_card.picker.visible, "all done: the card hides")
+	# 6: open the park tree (the theme comes later, from the tree)
+	ok(Goals.LIST[5]["text"] == "Open the park tree", "goal 6 is the park tree")
+	main._tick_goals(0.0)
+	ok(g.step == 5, "goal 6 waits for the tree")
+	main.tree_screen.open()
+	main.tree_screen.close()
+	pay.call("park tree", 0, 30)
+	ok(g.finished() and not main.goal_card.visible, "all done: the card hides")
+	ok(Buildings.active == "park", "still the neutral pack: no theme switch")
 
 	# save round trip
 	var mid := Goals.new()
 	mid.step = 3
-	mid.direction = "cinema"
 	var d := SaveGame.pack(map, sim, 1, [])
 	d["goals"] = mid.state()
 	var back := Goals.of(SaveGame.from_text(SaveGame.to_text(d))["goals"])
-	ok(back.step == 3 and back.direction == "cinema", "progress survives a save round trip")
+	ok(back.step == 3, "progress survives a save round trip")
 	ok(Goals.of({}).finished(), "a save from before the goals has them done")
 
 	# skip
