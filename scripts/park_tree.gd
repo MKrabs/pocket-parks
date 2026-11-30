@@ -1,133 +1,364 @@
 class_name ParkTree
 extends RefCounted
-# The park tree (docs/design/game.md → The park tree). Pure logic, saved with the park: a 5-point gate checklist, then
-# up to two themes, each with 3 tiers of nodes bought with tree points (one per park level). update() reads the map.
+# The park tree (docs/design/game.md → The park tree, 2026-11-30). Pure logic, saved with the park: chapters of nodes in
+# a graph. A node needs its parents (any or all), quests, ✦ and money, and nodes in other chapters ("after"); claiming
+# it spends those and pays its gets. ✦ (park points) come from level-ups and mission nodes. update() reads the map.
 
-const MOOD := 70.0  # gate 3: a day's average guest mood at or above this
 const MAX_THEMES := 2
-const GATE := [
-	"3 different buildings at level 2",
-	"6 different building types in the park",
-	"A day with an average guest mood of 70 or more",
-	"A thief you sent gets away with loot",
-	"Catch a bad actor in your own park",
-]
-const GATE_ROLES := ["attraction", "shop", "decor"]  # gate 2 counts these (the start park already has a gate, path, shed)
+# cap(key) before any node raises it.
+const BASE := {"building_level": 1, "sheds": 1, "specialties": 0, "plots": 0, "variants": 0, "visit": 0}
+const TITLES := {"start": "A fresh start", "park": "Your park"}  # theme chapters: Goals.DIRECTIONS[t][0]
+# Quest kinds noted as they happen (note()), not read off the map. caught and got_away are the bools below.
+const FACTS := ["mood_day", "strolls", "guests_day", "fines", "caught", "got_away", "sent", "visited", "hired", "book"]
 
-# Theme -> its 3 tiers. A tier: "check" (conditions that open it; tier 1's is empty, it opens when the theme starts)
-# and "nodes" (id -> name, cost, builds = building ids, animals = Animals ids). A tier without nodes never opens
-# (tier 3, designed later: TIER3). Conditions, see met(): types (n different of ids), count (n buildings of ids),
-# level (one of ids at level lv), species (n species in habitats), comfort (a habitat at comfort n).
-const THEMES := {
-	"zoo": [
-		{"check": [], "nodes": {
-			"zoo_gate": {"name": "Zoo Gate", "cost": 1, "builds": ["zoo_gate", "path", "builder_shed"]},
-			"habitat": {"name": "Wood-fence Habitat", "cost": 1, "builds": ["habitat"], "animals": ["capybara", "red_panda", "klipspringer"]},
-			"pond": {"name": "Pond", "cost": 1, "builds": ["pond"]},
-			"snacks": {"name": "Snack Cart", "cost": 1, "builds": ["snack_stand"]},
-			"garden": {"name": "Trees & Fountain", "cost": 1, "builds": ["tree", "fountain"]},
-		}},
-		{"check": [
-			{"text": "3 animal species", "kind": "species", "n": 3},
-			{"text": "A habitat at comfort 80", "kind": "comfort", "n": 80},
-			{"text": "A habitat at level 2", "kind": "level", "lv": 2, "ids": ["habitat"]},
-		], "nodes": {
-			"glass": {"name": "Glass Habitat", "cost": 2, "builds": ["habitat_glass"], "animals": ["otter", "platypus"]},
-			"wall": {"name": "Wall Habitat", "cost": 2, "builds": ["habitat_wall"], "animals": ["takin"]},
-			"net": {"name": "Aviary", "cost": 3, "builds": ["habitat_net"], "animals": ["puffin", "hornbill", "shoebill"]},
-			"diners": {"name": "Hot Dogs & Burgers", "cost": 2, "builds": ["hotdog_stand", "burger_diner"]},
-		}},
-		{"check": [], "nodes": {}},
-	],
+# Chapter -> node id -> the node, short form: missing keys get their defaults in nodes(), kind is "do" when it has
+# quests ("a node that has quests and a price is round"), else "buy". Quest kinds: see met() and FACTS; "goal" i =
+# Goals.done(i) (needs the sim). Gets: points/money/xp n, build/animal ids, cap key n, chapter id, theme_pick.
+const DATA := {
+	"start": {
+		"start_gate": {"quests": [{"text": "Repair the gate", "kind": "goal", "i": 0}],
+			"gets": [{"type": "money", "n": 100}], "icon": "hammer", "badge": "gate"},
+		"start_path": {"parents": ["start_gate"], "quests": [{"text": "Connect the gate to the path", "kind": "goal", "i": 1}],
+			"gets": [{"type": "money", "n": 100}], "icon": "path", "badge": "coin"},
+		"start_snack": {"parents": ["start_path"], "quests": [{"text": "Build a snack cart", "kind": "goal", "i": 2}],
+			"gets": [{"type": "money", "n": 150}], "icon": "hammer", "badge": "coin"},
+		"start_open": {"parents": ["start_snack"], "quests": [{"text": "Open the gate", "kind": "goal", "i": 3}],
+			"gets": [{"type": "points", "n": 1}], "icon": "gate", "badge": "point"},
+		"start_tree": {"parents": ["start_open"], "quests": [{"text": "Plant a tree beside a path", "kind": "goal", "i": 4}],
+			"gets": [{"type": "build", "ids": ["fountain"]}], "icon": "tree", "badge": "fountain"},
+		"start_book": {"parents": ["start_tree"], "quests": [{"text": "Open your park book", "kind": "book"}],
+			"gets": [{"type": "points", "n": 1}, {"type": "chapter", "id": "park"}, {"type": "cap", "key": "visit", "n": 1}],
+			"icon": "ribbon", "badge": "point"},
+	},
+	"park": {
+		# Builders
+		"park_lv2": {"points": 1, "gets": [{"type": "cap", "key": "building_level", "n": 2}], "icon": "level_up", "badge": "building"},
+		"park_shed2": {"parents": ["park_lv2"], "points": 1, "money": 300, "gets": [{"type": "cap", "key": "sheds", "n": 2}],
+			"icon": "shed", "badge": "plus"},
+		"park_spec": {"parents": ["park_shed2"], "points": 1, "gets": [{"type": "cap", "key": "specialties", "n": 1}],
+			"icon": "specialty", "badge": ""},
+		"park_lv3": {"parents": ["park_spec"], "points": 2, "gets": [{"type": "cap", "key": "building_level", "n": 3}],
+			"icon": "level_up", "badge": "building"},
+		"park_shed3": {"parents": ["park_lv3"], "points": 2, "money": 800, "gets": [{"type": "cap", "key": "sheds", "n": 3}],
+			"icon": "shed", "badge": "plus"},
+		"park_spec2": {"parents": ["park_shed3"], "points": 2, "gets": [{"type": "cap", "key": "specialties", "n": 2}],
+			"icon": "specialty", "badge": "plus"},
+		"park_shed4": {"parents": ["park_spec2"], "points": 2, "gets": [{"type": "cap", "key": "sheds", "n": 4}],
+			"icon": "shed", "badge": "plus"},
+		# Land (plots still cost money when placed)
+		"park_plot1": {"points": 1, "gets": [{"type": "cap", "key": "plots", "n": 1}], "icon": "plot", "badge": "plus"},
+		"park_plot2": {"parents": ["park_plot1"], "points": 1, "gets": [{"type": "cap", "key": "plots", "n": 2}], "icon": "plot", "badge": "plus"},
+		"park_plot3": {"parents": ["park_plot2"], "points": 2, "gets": [{"type": "cap", "key": "plots", "n": 3}], "icon": "plot", "badge": "plus"},
+		"park_plot4": {"parents": ["park_plot3"], "points": 2, "gets": [{"type": "cap", "key": "plots", "n": 4}], "icon": "plot", "badge": "plus"},
+		"park_plot5": {"parents": ["park_plot4"], "points": 2, "gets": [{"type": "cap", "key": "plots", "n": 5}], "icon": "plot", "badge": "plus"},
+		# Bigger stands
+		"park_var1": {"points": 1, "gets": [{"type": "cap", "key": "variants", "n": 1}], "icon": "building", "badge": "up"},
+		"park_var2": {"parents": ["park_var1", "park_lv3"], "all": true, "points": 2,
+			"gets": [{"type": "cap", "key": "variants", "n": 2}], "icon": "building", "badge": "up"},
+		# Guests (missions)
+		"park_types": {"quests": [{"text": "6 different building types", "kind": "types", "n": 6, "roles": ["attraction", "shop", "decor"]}],
+			"gets": [{"type": "points", "n": 1}], "icon": "hammer", "badge": "point"},
+		"park_mood": {"parents": ["park_types"], "quests": [{"text": "A day with an average guest mood of 70", "kind": "mood_day", "n": 70}],
+			"gets": [{"type": "points", "n": 1}], "icon": "heart", "badge": "point"},
+		"park_strolls": {"parents": ["park_mood"], "quests": [{"text": "10 lovely strolls in a day", "kind": "strolls", "n": 10}],
+			"gets": [{"type": "points", "n": 1}], "icon": "footprints", "badge": "point"},
+		"park_guests": {"parents": ["park_strolls"], "quests": [{"text": "200 guests in a day", "kind": "guests_day", "n": 200}],
+			"gets": [{"type": "points", "n": 1}], "icon": "heart", "badge": "point"},
+		# Order (missions)
+		"park_guard": {"quests": [{"text": "Hire a guard", "kind": "hired", "n": 1}],
+			"gets": [{"type": "money", "n": 200}], "icon": "shield", "badge": "coin"},
+		"park_catch": {"parents": ["park_guard"], "quests": [{"text": "Catch a bad actor", "kind": "caught"}],
+			"gets": [{"type": "points", "n": 1}], "icon": "shield", "badge": "point"},
+		"park_fines": {"parents": ["park_catch"], "quests": [{"text": "$500 in fines", "kind": "fines", "n": 500}],
+			"gets": [{"type": "points", "n": 1}], "icon": "shield", "badge": "point"},
+		# Neighbours (missions)
+		"park_visit": {"quests": [{"text": "Visit a park", "kind": "visited", "n": 1}],
+			"gets": [{"type": "money", "n": 100}], "icon": "footprints", "badge": "coin"},
+		"park_send": {"parents": ["park_visit"], "quests": [{"text": "Send 5 guests", "kind": "sent", "n": 5}],
+			"gets": [{"type": "points", "n": 1}], "icon": "footprints", "badge": "point"},
+		"park_away": {"parents": ["park_send"], "quests": [{"text": "A thief you sent gets away", "kind": "got_away"}],
+			"gets": [{"type": "points", "n": 1}], "icon": "footprints", "badge": "point"},
+		# The old gate's five conditions
+		"park_theme": {"parents": ["park_mood", "park_catch", "park_away"], "all": true, "points": 1,
+			"quests": [{"text": "3 different buildings at level 2", "kind": "leveled", "n": 3, "lv": 2}],
+			"gets": [{"type": "theme_pick"}], "icon": "ribbon", "badge": "plus"},
+	},
+	"zoo": {
+		"zoo_gate": {"points": 1, "gets": [{"type": "build", "ids": ["zoo_gate", "path", "builder_shed"]}], "icon": "gate", "badge": ""},
+		"zoo_habitat": {"parents": ["zoo_gate"], "points": 1,
+			"gets": [{"type": "build", "ids": ["habitat"]}, {"type": "animal", "ids": ["capybara", "klipspringer"]}], "icon": "paw", "badge": "building"},
+		"zoo_wall": {"parents": ["zoo_habitat"], "points": 2, "after": ["park_spec"],
+			"gets": [{"type": "build", "ids": ["habitat_wall"]}, {"type": "animal", "ids": ["takin"]}], "icon": "paw", "badge": "building"},
+		"zoo_glass": {"parents": ["zoo_habitat"], "points": 2,
+			"gets": [{"type": "build", "ids": ["habitat_glass"]}, {"type": "animal", "ids": ["otter", "platypus"]}], "icon": "paw", "badge": "building"},
+		"zoo_net": {"parents": ["zoo_habitat"], "points": 3,
+			"gets": [{"type": "build", "ids": ["habitat_net"]}, {"type": "animal", "ids": ["puffin", "hornbill", "shoebill"]}], "icon": "paw", "badge": "building"},
+		"zoo_garden": {"parents": ["zoo_gate"], "points": 1, "gets": [{"type": "build", "ids": ["tree", "fountain", "pond"]}], "icon": "tree", "badge": ""},
+		"zoo_snacks": {"parents": ["zoo_gate"], "points": 1, "gets": [{"type": "build", "ids": ["snack_stand"]}], "icon": "building", "badge": ""},
+		"zoo_diners": {"parents": ["zoo_snacks"], "points": 2, "gets": [{"type": "build", "ids": ["hotdog_stand", "burger_diner"]}], "icon": "building", "badge": "plus"},
+		"zoo_panda": {"parents": ["zoo_wall", "zoo_garden"], "all": true, "points": 3, "money": 2000,
+			"quests": [{"text": "A wall habitat at comfort 80", "kind": "comfort", "n": 80, "fence": "wall"}],
+			"gets": [{"type": "animal", "ids": ["red_panda"]}], "icon": "paw", "badge": ""},
+		# Missions: roots of the chapter, so they're open (and free) the moment the theme is picked.
+		"zoo_species": {"quests": [{"text": "3 animal species", "kind": "species", "n": 3}],
+			"gets": [{"type": "points", "n": 1}], "icon": "paw", "badge": "point"},
+		"zoo_comfort": {"quests": [{"text": "A habitat at comfort 80", "kind": "comfort", "n": 80}],
+			"gets": [{"type": "points", "n": 1}], "icon": "heart", "badge": "point"},
+	},
+}
+const NAMES := {
+	"start_gate": "Repair the gate", "start_path": "Connect the path", "start_snack": "A snack cart", "start_open": "Open the gate",
+	"start_tree": "A tree by the path", "start_book": "Your park book",
+	"park_lv2": "Building level 2", "park_shed2": "2nd builder shed", "park_spec": "Specialties", "park_lv3": "Building level 3",
+	"park_shed3": "3rd builder shed", "park_spec2": "2nd specialty", "park_shed4": "4th builder shed",
+	"park_plot1": "Land plot 1", "park_plot2": "Land plot 2", "park_plot3": "Land plot 3", "park_plot4": "Land plot 4",
+	"park_plot5": "Land plot 5", "park_var1": "Bigger stands (2×1)", "park_var2": "Big stands (2×2)",
+	"park_types": "Variety", "park_mood": "A happy day", "park_strolls": "Lovely strolls", "park_guests": "A busy day",
+	"park_guard": "Hire a guard", "park_catch": "Caught!", "park_fines": "Fines", "park_visit": "Pay a visit",
+	"park_send": "Send guests", "park_away": "Got away", "park_theme": "Choose a theme",
+	"zoo_gate": "Zoo Gate", "zoo_habitat": "Wood-fence Habitat", "zoo_wall": "Wall Habitat", "zoo_glass": "Glass Habitat",
+	"zoo_net": "Aviary", "zoo_garden": "Trees, Fountain & Pond", "zoo_snacks": "Snack Cart", "zoo_diners": "Hot Dogs & Burgers",
+	"zoo_panda": "Red Panda", "zoo_species": "Three species", "zoo_comfort": "A comfy habitat",
+}
+# ponytail: the other themes' chapters are their 2026-11-27 tier-1 and tier-2 nodes chained simply (first node = root,
+# the rest hang off it, tier 2 carries the old tier checklist as quests); a follow-up designs them properly.
+const SIMPLE := {
 	"festival": [
-		{"check": [], "nodes": {
-			"arch": {"name": "Festival Arch", "cost": 1, "builds": ["fest_arch", "fest_boardwalk", "fest_shed"]},
-			"band": {"name": "Bandstand", "cost": 1, "builds": ["fest_band"]},
-			"lawn": {"name": "Picnic Lawn", "cost": 1, "builds": ["fest_lawn"]},
-			"stalls": {"name": "Food Truck & Stalls", "cost": 1, "builds": ["fest_truck", "fest_lemon", "fest_floss"]},
-			"lights": {"name": "Lanterns & Lights", "cost": 1, "builds": ["fest_lantern", "fest_lights"]},
-		}},
-		{"check": [
-			{"text": "3 different stalls", "kind": "types", "n": 3, "ids": ["fest_truck", "fest_lemon", "fest_floss"]},
+		{"arch": {"name": "Festival Arch", "builds": ["fest_arch", "fest_boardwalk", "fest_shed"]},
+			"band": {"name": "Bandstand", "builds": ["fest_band"]},
+			"lawn": {"name": "Picnic Lawn", "builds": ["fest_lawn"]},
+			"stalls": {"name": "Food Truck & Stalls", "builds": ["fest_truck", "fest_lemon", "fest_floss"]},
+			"lights": {"name": "Lanterns & Lights", "builds": ["fest_lantern", "fest_lights"]}},
+		[{"text": "3 different stalls", "kind": "types", "n": 3, "ids": ["fest_truck", "fest_lemon", "fest_floss"]},
 			{"text": "6 lanterns or string lights", "kind": "count", "n": 6, "ids": ["fest_lantern", "fest_lights"]},
-			{"text": "A bandstand at level 2", "kind": "level", "lv": 2, "ids": ["fest_band"]},
-		], "nodes": {
-			"stage": {"name": "Stage", "cost": 3, "builds": ["fest_stage"]},
+			{"text": "A bandstand at level 2", "kind": "level", "lv": 2, "ids": ["fest_band"]}],
+		{"stage": {"name": "Stage", "cost": 3, "builds": ["fest_stage"]},
 			"grill": {"name": "Big Grill", "cost": 2, "builds": ["fest_grill"]},
 			"trucks": {"name": "Taco Truck & Food Hall", "cost": 2, "builds": ["fest_taco", "fest_hall"]},
 			"drinks": {"name": "Juice Bar & Tea Tent", "cost": 2, "builds": ["fest_juice", "fest_tea"]},
-			"sweets": {"name": "Waffles & Cake", "cost": 2, "builds": ["fest_waffle", "fest_cake"]},
-		}},
-		{"check": [], "nodes": {}},
+			"sweets": {"name": "Waffles & Cake", "cost": 2, "builds": ["fest_waffle", "fest_cake"]}},
 	],
 	"cinema": [
-		{"check": [], "nodes": {
-			"booth": {"name": "Ticket Booth", "cost": 1, "builds": ["cin_booth", "cin_carpet", "cin_shed"]},
-			"room": {"name": "Screen Room", "cost": 1, "builds": ["cin_room"]},
-			"popcorn": {"name": "Popcorn Stand", "cost": 1, "builds": ["cin_popcorn"]},
-			"decor": {"name": "Posters & Palms", "cost": 1, "builds": ["cin_poster", "cin_palm"]},
-		}},
-		{"check": [
-			{"text": "2 screen rooms", "kind": "count", "n": 2, "ids": ["cin_room"]},
+		{"booth": {"name": "Ticket Booth", "builds": ["cin_booth", "cin_carpet", "cin_shed"]},
+			"room": {"name": "Screen Room", "builds": ["cin_room"]},
+			"popcorn": {"name": "Popcorn Stand", "builds": ["cin_popcorn"]},
+			"decor": {"name": "Posters & Palms", "builds": ["cin_poster", "cin_palm"]}},
+		[{"text": "2 screen rooms", "kind": "count", "n": 2, "ids": ["cin_room"]},
 			{"text": "4 posters or palms", "kind": "count", "n": 4, "ids": ["cin_poster", "cin_palm"]},
-			{"text": "A popcorn stand at level 2", "kind": "level", "lv": 2, "ids": ["cin_popcorn"]},
-		], "nodes": {
-			"big": {"name": "Big Screen", "cost": 3, "builds": ["cin_big"]},
-			"lobby": {"name": "Candy Bar & Lobby Café", "cost": 2, "builds": ["cin_candy", "cin_cafe"]},
-		}},
-		{"check": [], "nodes": {}},
+			{"text": "A popcorn stand at level 2", "kind": "level", "lv": 2, "ids": ["cin_popcorn"]}],
+		{"big": {"name": "Big Screen", "cost": 3, "builds": ["cin_big"]},
+			"lobby": {"name": "Candy Bar & Lobby Café", "cost": 2, "builds": ["cin_candy", "cin_cafe"]}},
 	],
 	"amusement": [
-		{"check": [], "nodes": {
-			"arch": {"name": "Ticket Arch", "cost": 1, "builds": ["amu_arch", "amu_path", "amu_shed"]},
-			"teacups": {"name": "Teacups", "cost": 1, "builds": ["amu_teacups"]},
-			"churro": {"name": "Churro Cart", "cost": 1, "builds": ["amu_churro"]},
-			"decor": {"name": "Balloons & Bunting", "cost": 1, "builds": ["amu_balloons", "amu_bunting"]},
-		}},
-		{"check": [
-			{"text": "2 teacup rides", "kind": "count", "n": 2, "ids": ["amu_teacups"]},
+		{"arch": {"name": "Ticket Arch", "builds": ["amu_arch", "amu_path", "amu_shed"]},
+			"teacups": {"name": "Teacups", "builds": ["amu_teacups"]},
+			"churro": {"name": "Churro Cart", "builds": ["amu_churro"]},
+			"decor": {"name": "Balloons & Bunting", "builds": ["amu_balloons", "amu_bunting"]}},
+		[{"text": "2 teacup rides", "kind": "count", "n": 2, "ids": ["amu_teacups"]},
 			{"text": "6 balloons or bunting", "kind": "count", "n": 6, "ids": ["amu_balloons", "amu_bunting"]},
-			{"text": "A churro cart at level 2", "kind": "level", "lv": 2, "ids": ["amu_churro"]},
-		], "nodes": {
-			"wheel": {"name": "Ferris Wheel", "cost": 2, "builds": ["amu_wheel"]},
+			{"text": "A churro cart at level 2", "kind": "level", "lv": 2, "ids": ["amu_churro"]}],
+		{"wheel": {"name": "Ferris Wheel", "cost": 2, "builds": ["amu_wheel"]},
 			"coaster": {"name": "Coaster", "cost": 3, "builds": ["amu_coaster"]},
-			"sweets": {"name": "Sweet Stall & Parlour", "cost": 2, "builds": ["amu_sweets", "amu_parlour"]},
-		}},
-		{"check": [], "nodes": {}},
+			"sweets": {"name": "Sweet Stall & Parlour", "cost": 2, "builds": ["amu_sweets", "amu_parlour"]}},
 	],
 	"conference": [
-		{"check": [], "nodes": {
-			"desk": {"name": "Registration Desk", "cost": 1, "builds": ["conf_desk", "conf_carpet", "conf_shed"]},
-			"booth": {"name": "Booth", "cost": 1, "builds": ["conf_booth"]},
-			"coffee": {"name": "Coffee Bar", "cost": 1, "builds": ["conf_coffee"]},
-			"decor": {"name": "Plants & Banners", "cost": 1, "builds": ["conf_plant", "conf_banner"]},
-		}},
-		{"check": [
-			{"text": "3 booths", "kind": "count", "n": 3, "ids": ["conf_booth"]},
+		{"desk": {"name": "Registration Desk", "builds": ["conf_desk", "conf_carpet", "conf_shed"]},
+			"booth": {"name": "Booth", "builds": ["conf_booth"]},
+			"coffee": {"name": "Coffee Bar", "builds": ["conf_coffee"]},
+			"decor": {"name": "Plants & Banners", "builds": ["conf_plant", "conf_banner"]}},
+		[{"text": "3 booths", "kind": "count", "n": 3, "ids": ["conf_booth"]},
 			{"text": "4 plants or banners", "kind": "count", "n": 4, "ids": ["conf_plant", "conf_banner"]},
-			{"text": "A coffee bar at level 2", "kind": "level", "lv": 2, "ids": ["conf_coffee"]},
-		], "nodes": {
-			"stage": {"name": "Main Stage", "cost": 3, "builds": ["conf_stage"]},
-			"expo": {"name": "Expo Stand & Pavilion", "cost": 2, "builds": ["conf_expo", "conf_pavilion"]},
-		}},
-		{"check": [], "nodes": {}},
+			{"text": "A coffee bar at level 2", "kind": "level", "lv": 2, "ids": ["conf_coffee"]}],
+		{"stage": {"name": "Main Stage", "cost": 3, "builds": ["conf_stage"]},
+			"expo": {"name": "Expo Stand & Pavilion", "cost": 2, "builds": ["conf_expo", "conf_pavilion"]}},
 	],
 }
 
-# Gate conditions the map can't show, noted as they happen.
-var got_away := false  # gate 4: set only once the player closed the notice about it
-var got_away_pending := ""  # the park a thief we sent got away from, until GotAwayNotice has told us ("" = none)
-var caught := false  # gate 5
-var good_day := false  # gate 3
-var opened := false  # every gate condition met once; stays open
-var themes: Array[String] = []  # active themes, first one first
-var tiers: Dictionary = {}  # theme -> highest open tier (1..3)
-var owned: Dictionary = {}  # theme -> Array of bought node ids
+static var _nodes: Dictionary = {}
+
+var points := 0  # ✦ to spend
+var level := 1  # highest park level noted (note_level): each one above 1 gave 1 ✦
+var cash := 0  # the park's money as of the last update(map, sim) or claim
+var opened: Array[String] = ["start"]  # chapters, in the order they opened
 var dropped: Array[String] = []  # themes given up: their buildings are frozen
+var claimed: Array[String] = []
+var paid: Dictionary = {}  # node id -> true: its ✦/money/XP were paid once, never again (dropping can't be farmed)
+var quests: Dictionary = {}  # "node id/quest index" -> true: map quests seen met (they stay met)
+var facts: Dictionary = {}  # FACTS kind -> best value noted
+var caught := false  # a bad actor caught in your own park
+var got_away := false  # a thief we sent got away: set only once the player closed the notice about it
+var got_away_pending := ""  # the park a thief we sent got away from, until GotAwayNotice has told us ("" = none)
+
+## Every node: id -> {chapter, kind, name, parents, all, quests, points, money, after, gets, icon, badge}.
+static func nodes() -> Dictionary:
+	if _nodes.is_empty():
+		for ch: String in DATA:
+			for id: String in DATA[ch]:
+				_add(ch, id, DATA[ch][id])
+		for t: String in SIMPLE:
+			var root := ""
+			for i in [0, 2]:
+				for n: String in SIMPLE[t][i]:
+					var s: Dictionary = SIMPLE[t][i][n]
+					var d := {"name": s["name"], "points": s.get("cost", 1), "parents": [] if root == "" else [root],
+						"quests": SIMPLE[t][1] if i == 2 else [], "gets": [{"type": "build", "ids": s["builds"]}],
+						"icon": "gate" if root == "" else "building"}
+					_add(t, t + "_" + n, d)
+					if root == "":
+						root = t + "_" + n
+		for t: String in Goals.DIRECTIONS:  # Branch out: 3 of the theme's attractions open the second-theme picker
+			var ids: Array = Buildings.themes()[t].keys().filter(func(b: String) -> bool: return Buildings.get_def(b)["role"] == "attraction")
+			_add(t, t + "_branch", {"parents": ["zoo_species"] if t == "zoo" else [], "icon": "hammer", "badge": "ribbon",
+				"quests": [{"text": "3 different attractions", "kind": "types", "n": 3, "ids": ids}], "gets": [{"type": "theme_pick"}]})
+	return _nodes
+
+static func _add(ch: String, id: String, d: Dictionary) -> void:
+	var n := {"chapter": ch, "name": NAMES.get(id, "Branch out" if id.ends_with("_branch") else id), "parents": [], "all": false, "quests": [], "points": 0, "money": 0, "after": [],
+		"gets": [], "icon": "", "badge": ""}
+	n.merge(d, true)
+	n["kind"] = "do" if not n["quests"].is_empty() else "buy"
+	_nodes[id] = n
+
+static func node(id: String) -> Dictionary:
+	return nodes().get(id, {})
+
+static func theme(ch: String) -> bool:
+	return Goals.DIRECTIONS.has(ch)
+
+## Chapters in the order they opened (the tabs, bottom-up).
+func chapters() -> Array:
+	return opened.duplicate()
+
+## Ch. 1: every node claimed. Others: a far end claimed (a node with parents and no children; picker nodes don't count).
+func finished(ch: String) -> bool:
+	var ids := nodes().keys().filter(func(id: String) -> bool: return node(id)["chapter"] == ch)
+	if ch == "start":
+		return ids.all(func(id: String) -> bool: return id in claimed)
+	return ids.any(func(id: String) -> bool:
+		var d := node(id)
+		return id in claimed and not d["parents"].is_empty() and not _gives(d, "theme_pick") \
+			and not ids.any(func(c: String) -> bool: return id in node(c)["parents"]))
+
+func state_of(id: String) -> String:
+	var d := node(id)
+	if d.is_empty() or not d["chapter"] in opened:
+		return "hidden"
+	if id in claimed:
+		return "claimed"
+	var ps: Array = d["parents"]
+	var have := ps.filter(func(p: String) -> bool: return p in claimed).size()
+	if ps.is_empty() or have == ps.size() or (have > 0 and not d["all"]):
+		var n := needs_done(id)
+		return "claimable" if n.x == n.y else "open"
+	if ps.any(func(p: String) -> bool: return not state_of(p) in ["hidden", "locked"]):
+		return "locked"
+	return "hidden"
+
+## (done, total) over the node's quests, its ✦ and money, and its "after" nodes; parents don't count.
+func needs_done(id: String) -> Vector2i:
+	var d := node(id)
+	var n := Vector2i.ZERO
+	for i in d["quests"].size():
+		n += Vector2i(1 if _quest(id, i) else 0, 1)
+	if d["points"] > 0:
+		n += Vector2i(1 if points >= d["points"] else 0, 1)
+	if d["money"] > 0:
+		n += Vector2i(1 if cash >= d["money"] else 0, 1)
+	for a: String in d["after"]:
+		n += Vector2i(1 if a in claimed else 0, 1)
+	return n
+
+func _quest(id: String, i: int) -> bool:
+	var q: Dictionary = node(id)["quests"][i]
+	if not q["kind"] in FACTS:
+		return quests.has(id + "/" + str(i))
+	match q["kind"]:
+		"caught": return caught
+		"got_away": return got_away
+	return facts.get(q["kind"], 0) >= q.get("n", 1)
+
+## Claim a claimable node: spend its ✦ and money (from `sim` if given), pay its gets (✦/money/XP only the first time).
+func claim(id: String, sim: ParkSim = null) -> bool:
+	if state_of(id) != "claimable":
+		return false
+	var d := node(id)
+	points -= d["points"]
+	cash -= d["money"]
+	if sim:
+		sim.money -= d["money"]
+	claimed.append(id)
+	for g: Dictionary in d["gets"]:
+		match g["type"]:
+			"points", "money", "xp":
+				if paid.has(id):
+					continue
+				if g["type"] == "points":
+					points += g["n"]
+				elif g["type"] == "money":
+					cash += g["n"]
+					if sim:
+						sim.money += g["n"]
+				elif sim:
+					sim.xp += g["n"]
+			"chapter":
+				if not g["id"] in opened:
+					opened.append(g["id"])
+	paid[id] = true
+	return true
+
+## Theme picks earned (claimed picker nodes) and not yet used.
+func picks() -> int:
+	var n := claimed.filter(func(id: String) -> bool: return _gives(node(id), "theme_pick")).size()
+	return mini(n, MAX_THEMES) - themes().size()
+
+func themes() -> Array:
+	return opened.filter(theme)
+
+## Open theme `t`'s chapter (from the picker). It starts fresh, even if it was dropped before.
+func pick_theme(t: String) -> bool:
+	if not theme(t) or t in opened or picks() <= 0:
+		return false
+	opened.append(t)
+	dropped.erase(t)
+	return true
+
+## Give up theme `t`: every ✦ spent in it comes back, its progress resets, its tab goes, its buildings freeze.
+func drop_theme(t: String) -> void:
+	if not theme(t) or not t in opened:
+		return
+	for id: String in claimed.duplicate():
+		if node(id)["chapter"] == t:
+			points += node(id)["points"]
+			claimed.erase(id)
+	for k: String in quests.keys():
+		if node(k.get_slice("/", 0))["chapter"] == t:
+			quests.erase(k)
+	opened.erase(t)
+	if not t in dropped:
+		dropped.append(t)
+
+## A capability's value (building_level, sheds, specialties, plots, variants, visit) from the claimed nodes.
+func cap(key: String) -> int:
+	var v: int = BASE.get(key, 0)
+	for id: String in claimed:
+		for g: Dictionary in node(id)["gets"]:
+			if g["type"] == "cap" and g["key"] == key:
+				v = maxi(v, g["n"])
+	return v
+
+## Park level `lv` reached: 1 ✦ for each level above 1 not noted before.
+func note_level(lv: int) -> void:
+	if lv > level:
+		points += lv - level
+		level = lv
+
+## A quest fact happened: keeps the best value (pass a day's count, or a running total).
+func note(kind: String, v: float) -> void:
+	facts[kind] = maxf(facts.get(kind, 0.0), v)
 
 ## A park day ended with this average guest mood.
 func note_day(mood: float) -> void:
-	good_day = good_day or mood >= MOOD
+	note("mood_day", mood)
 
 ## A thief we sent got away from `host`'s park: the notice is owed (once; never again after it was seen).
 func escaped(host: String) -> void:
@@ -140,30 +371,34 @@ func seen_escape() -> void:
 		got_away = true
 		got_away_pending = ""
 
-## Gate condition `i` (index into GATE) is met.
-func gate(i: int, map: ParkMap) -> bool:
-	match i:
-		0: return _ids(map, 2).size() >= 3
-		1: return _ids(map, 1).filter(func(id: String) -> bool: return Buildings.get_def(id)["role"] in GATE_ROLES).size() >= 6
-		2: return good_day
-		3: return got_away
-		4: return caught
-	return false
+## Note the map quests met now in the open chapters (`sim` for ch. 1's goals and the money). Cheap enough per second.
+func update(map: ParkMap, sim: ParkSim = null) -> void:
+	if sim:
+		cash = sim.money
+	for id: String in nodes():
+		var d := node(id)
+		if not d["chapter"] in opened or id in claimed:
+			continue
+		for i in d["quests"].size():
+			var q: Dictionary = d["quests"][i]
+			if not q["kind"] in FACTS and not quests.has(id + "/" + str(i)) and _met(q, map, sim):
+				quests[id + "/" + str(i)] = true
 
-## Open the gate and any tier whose checklist is met. Call after the park changes; cheap enough per second.
-func update(map: ParkMap) -> void:
-	opened = opened or range(GATE.size()).all(func(i: int) -> bool: return gate(i, map))
-	for t in themes:
-		while tiers[t] < 3 and not THEMES[t][tiers[t]]["nodes"].is_empty() \
-				and THEMES[t][tiers[t]]["check"].all(func(c: Dictionary) -> bool: return met(c, map)):
-			tiers[t] += 1
+static func _met(q: Dictionary, map: ParkMap, sim: ParkSim) -> bool:
+	if q["kind"] == "goal":
+		return sim != null and Goals.new().done(q["i"], map, sim)
+	return met(q, map)
 
-## Tier condition `c` is met by the map.
+## Map quest `c` is met: types (n different of ids, or of roles), count (n buildings of ids), level (one of ids at
+## level lv), leveled (n different ids at level lv), species (n species in habitats), comfort (a habitat at comfort n,
+## of fence if given).
 static func met(c: Dictionary, map: ParkMap) -> bool:
 	match c["kind"]:
-		"types": return _ids(map, 1).filter(func(id: String) -> bool: return id in c["ids"]).size() >= c["n"]
+		"types": return _ids(map, 1).filter(func(id: String) -> bool:
+			return id in c["ids"] if c.has("ids") else Buildings.get_def(id)["role"] in c["roles"]).size() >= c["n"]
 		"count": return map.buildings.values().filter(func(id: String) -> bool: return id in c["ids"]).size() >= c["n"]
 		"level": return _ids(map, c["lv"]).any(func(id: String) -> bool: return id in c["ids"])
+		"leveled": return _ids(map, c["lv"]).size() >= c["n"]
 		"species":
 			var seen := {}
 			for h: Dictionary in map.habitats.values():
@@ -172,7 +407,8 @@ static func met(c: Dictionary, map: ParkMap) -> bool:
 			return seen.size() >= c["n"]
 		"comfort":
 			return map.habitats.values().any(func(h: Dictionary) -> bool:
-				return h.get("animal", "") != "" and h.get("count", 0) > 0 and Animals.comfort(h["animal"], h) >= c["n"])
+				return h.get("animal", "") != "" and h.get("count", 0) > 0 and h.get("fence", "") == c.get("fence", h.get("fence", "")) \
+					and Animals.comfort(h["animal"], h) >= c["n"])
 	return false
 
 ## Distinct building ids in the map at level `lv` or higher.
@@ -183,89 +419,51 @@ static func _ids(map: ParkMap, lv: int) -> Array:
 			out[map.buildings[o]] = true
 	return out.keys()
 
-## Tree points left at park level `level` (one per level, minus the nodes bought).
-func points(level: int) -> int:
-	var spent := 0
-	for t: String in owned:
-		for n: String in owned[t]:
-			spent += node(t, n)["cost"]
-	return level - spent
+static func _gives(d: Dictionary, type: String) -> bool:
+	return d["gets"].any(func(g: Dictionary) -> bool: return g["type"] == type)
 
-## Node `n` of theme `t` with its "tier" (1..3), or {}.
-static func node(t: String, n: String) -> Dictionary:
-	for i in THEMES[t].size():
-		if THEMES[t][i]["nodes"].has(n):
-			var d: Dictionary = THEMES[t][i]["nodes"][n].duplicate()
-			d["tier"] = i + 1
-			return d
-	return {}
-
-## Theme `t` can start now: the gate is open, a slot is free, and any first theme is at tier 2.
-func can_start(t: String) -> bool:
-	return opened and THEMES.has(t) and not t in themes and themes.size() < MAX_THEMES \
-		and (themes.is_empty() or tiers[themes[0]] >= 2)
-
-func start(t: String) -> bool:
-	if not can_start(t):
-		return false
-	themes.append(t)
-	tiers[t] = 1
-	owned[t] = []
-	dropped.erase(t)
-	return true
-
-func can_buy(t: String, n: String, level: int) -> bool:
-	var d := node(t, n) if THEMES.has(t) else {}
-	return t in themes and not d.is_empty() and d["tier"] <= tiers[t] and not n in owned[t] and points(level) >= d["cost"]
-
-func buy(t: String, n: String, level: int) -> bool:
-	if not can_buy(t, n, level):
-		return false
-	owned[t].append(n)
-	return true
-
-## Give up theme `t`: its progress resets (the points come back) and its buildings freeze.
-func drop(t: String) -> void:
-	if not t in themes:
-		return
-	themes.erase(t)
-	tiers.erase(t)
-	owned.erase(t)
-	if not t in dropped:
-		dropped.append(t)
-
-## Building `id` belongs to a dropped theme and no active theme's bought node builds it: it keeps working, but no new
-## ones and no upgrades.
+## Building `id` belongs to a dropped theme and no claimed node of an open chapter builds it: it keeps working, but no
+## new ones and no upgrades.
 func frozen(id: String) -> bool:
-	var of_dropped := dropped.any(func(t: String) -> bool: return _builds(t, id, false))
-	return of_dropped and not themes.any(func(t: String) -> bool: return _builds(t, id, true))
-
-## Some node of theme `t` (only bought ones if `bought`) builds `id`.
-func _builds(t: String, id: String, bought: bool) -> bool:
-	for tier: Dictionary in THEMES[t]:
-		for n: String in tier["nodes"]:
-			if id in tier["nodes"][n]["builds"] and (not bought or n in owned[t]):
-				return true
-	return false
+	var builds := func(n: String) -> bool:
+		return node(n)["gets"].any(func(g: Dictionary) -> bool: return g["type"] == "build" and id in g["ids"])
+	return nodes().keys().any(func(n: String) -> bool: return node(n)["chapter"] in dropped and builds.call(n)) \
+		and not claimed.any(builds)
 
 func state() -> Dictionary:
-	return {"got_away": got_away, "got_away_pending": got_away_pending, "caught": caught, "good_day": good_day, "opened": opened, "themes": themes.duplicate(),
-		"tiers": tiers.duplicate(), "owned": owned.duplicate(true), "dropped": dropped.duplicate()}
+	return {"points": points, "level": level, "chapters": opened.duplicate(), "dropped": dropped.duplicate(),
+		"claimed": claimed.duplicate(), "paid": paid.keys(), "quests": quests.keys(), "facts": facts.duplicate(),
+		"caught": caught, "got_away": got_away, "got_away_pending": got_away_pending}
 
-## A tree from state(); unknown themes and nodes are dropped, so an older or newer save still loads.
+## A tree from state(); unknown chapters and nodes are dropped, so an older or newer save still loads.
 static func of(d: Dictionary) -> ParkTree:
 	var p := ParkTree.new()
+	p.points = int(d.get("points", 0))
+	p.level = maxi(1, int(d.get("level", 1)))
+	var chs: Variant = d.get("chapters", ["start"])
+	p.opened.clear()
+	for c: Variant in chs if chs is Array else []:
+		if c is String and (c in ["start", "park"] or theme(c)) and not c in p.opened and (not theme(c) or p.themes().size() < MAX_THEMES):
+			p.opened.append(c)
+	if not "start" in p.opened:
+		p.opened.push_front("start")
+	for t: Variant in d.get("dropped", []):
+		if t is String and theme(t) and not t in p.opened:
+			p.dropped.append(t)
+	for id: Variant in d.get("claimed", []):
+		if id is String and not node(id).is_empty() and node(id)["chapter"] in p.opened and not id in p.claimed:
+			p.claimed.append(id)
+	for id: Variant in d.get("paid", []):
+		if id is String and not node(id).is_empty():
+			p.paid[id] = true
+	for k: Variant in d.get("quests", []):
+		if k is String and not node(k.get_slice("/", 0)).is_empty():
+			p.quests[k] = true
+	var f: Variant = d.get("facts", {})
+	for k: Variant in f if f is Dictionary else {}:
+		if k in FACTS:
+			p.facts[k] = float(f[k])
+	p.caught = d.get("caught", false) == true
 	p.got_away = d.get("got_away", false) == true
 	p.got_away_pending = str(d.get("got_away_pending", ""))
-	p.caught = d.get("caught", false) == true
-	p.good_day = d.get("good_day", false) == true
-	p.opened = d.get("opened", false) == true
-	for t: Variant in d.get("themes", []):
-		if t is String and THEMES.has(t) and not t in p.themes and p.themes.size() < MAX_THEMES:
-			p.themes.append(t)
-			p.tiers[t] = clampi(int(d.get("tiers", {}).get(t, 1)), 1, 3)
-			p.owned[t] = d.get("owned", {}).get(t, []).filter(func(n: Variant) -> bool: return n is String and not node(t, n).is_empty())
-	for t: Variant in d.get("dropped", []):
-		if t is String and THEMES.has(t) and not t in p.themes:
-			p.dropped.append(t)
 	return p

@@ -37,15 +37,15 @@ func _init() -> void:
 	sim._gone = 1
 	sim._gone_mood = 90.0
 	sim.tick = ParkSim.DAY_TICKS - 1
-	ok(not sim.tree.good_day, "no good day before the day ends")
+	ok(sim.tree.facts.get("mood_day", 0.0) == 0.0, "no good day before the day ends")
 	sim.step()
-	ok(sim.tree.good_day, "a 90-mood day end opens gate 3")
+	ok(sim.tree.facts["mood_day"] == 90.0, "a 90-mood day end is noted")
 	sim = quiet(1)
 	sim._gone = 1
 	sim._gone_mood = 10.0
 	sim.tick = ParkSim.DAY_TICKS - 1
 	sim.step()
-	ok(not sim.tree.good_day, "a 10-mood day end doesn't")
+	ok(sim.tree.facts["mood_day"] == 10.0, "a 10-mood day end is noted as it is")
 
 	# A sent thief walking out the gate with loot: the host's sent_by tells its sender, the host's own tree isn't touched.
 	var got := false
@@ -148,14 +148,14 @@ func _init() -> void:
 	sim = ParkSim.new(m, 1)
 	sim.tree.got_away_pending = "Hana"  # a notice not yet seen survives the save too
 	sim.tree.caught = true
-	sim.tree.good_day = true
-	sim.tree.opened = true
-	sim.tree.start("zoo")
-	sim.tree.buy("zoo", "habitat", 3)
+	sim.tree.note_day(72.0)
+	sim.tree.note_level(3)
+	sim.tree.opened.append("park")
+	ok(sim.tree.claim("park_lv2") and sim.tree.points == 1, "a node bought before the save")
 	var d := SaveGame.from_text(SaveGame.to_text(SaveGame.pack(m, sim, 2, [])))
 	var m2 := ParkMap.new()
 	var back := SaveGame.restore(d, m2)
 	ok(back.tree.state() == sim.tree.state(), "the tree survives a save and load")
 	d.erase("tree")
-	ok(not SaveGame.restore(d, ParkMap.new()).tree.opened, "an old save without a tree loads a fresh one")
+	ok(SaveGame.restore(d, ParkMap.new()).tree.state() == ParkTree.new().state(), "an old save without a tree loads a fresh one")
 	done()

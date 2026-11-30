@@ -362,7 +362,7 @@ func step() -> void:
 		return
 	tick += 1
 	if tick % TPS == 0:
-		tree.update(_map)
+		tree.update(_map, self)
 	for o: Vector2i in closed.keys():
 		if closed[o] <= tick:
 			closed.erase(o)
