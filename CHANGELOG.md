@@ -7,6 +7,10 @@ and the game shows the latest entry in its "What's new" card.
 ## [Unreleased]
 
 ### Changed
+- **The park tree says why:** a locked node's card says what to claim first ("Claim Hire a guard first"), a node
+  that costs park points shows a ✦ on its rim and "1 of 2 park points" on its card, and the day missions (mood,
+  strolls, guests) show your best day so far. Once chapter one is done, "Choose a theme" pins itself, so its needs
+  stay in view while you spend.
 - **Themes add to your build bar instead of replacing it:** the bar always has the basic park buildings, plus what
   you've unlocked in the park tree for your themes (up to two). Drop a theme and its buildings keep working, but you
   can't build or upgrade more of them. The last first-start goal is now "Open the park tree" (the theme picker went

@@ -1,0 +1,41 @@
+extends SceneTree
+# The tree says why (NEW4): Your park early on, 1 ✦ to spend. The cards cycle every 3 s: a locked node ("Needs: Hire a
+# guard"), Land plot 3 open with its ✦ half full ("1 of 2 park points", a half-lit star on the rim), and A happy day
+# with "Best day: 58" under the mood mission. Watch the star dots on the rim of every ✦ node.
+# ./gd demo res://tests/show_tree_why.gd
+# Stills: CARD=park_catch | park_plot3 | park_mood ./gd shot shots/NEW4.png 2 res://tests/show_tree_why.gd
+
+const CARDS := ["park_catch", "park_plot3", "park_mood"]
+
+func _initialize() -> void:
+	RenderingServer.set_default_clear_color(Palette.CREAM)
+	var m := ParkMap.new()
+	m.money = 400
+	var sim := ParkSim.new(m, 1)
+	var t := sim.tree
+	t.opened.assign(["start", "park"])
+	t.claimed.assign(ParkTree.DATA["start"].keys() + ["park_lv2", "park_plot1", "park_plot2", "park_types"])
+	t.points = 1
+	t.note_day(52.0)
+	t.note_day(58.0)
+	t.pins.assign(["park_theme"])
+	var screen := TreeScreen.new()
+	screen.sim = sim
+	root.add_child.call_deferred(screen)
+	(func() -> void:
+		screen.open("park")
+		screen.scroll.step(5.0)
+		var id := OS.get_environment("CARD")
+		if id != "":
+			screen.open_card(id)
+		else:
+			_cycle(screen)).call_deferred()
+
+func _cycle(screen: TreeScreen) -> void:
+	var i := 0
+	while true:
+		await create_timer(1.0).timeout
+		screen.open_card(CARDS[i % CARDS.size()])
+		await create_timer(2.0).timeout
+		screen.back()
+		i += 1

@@ -340,6 +340,11 @@ func needs_done(id: String) -> Vector2i:
 		n += Vector2i(1 if a in claimed else 0, 1)
 	return n
 
+## (✦ held toward it, ✦ it costs): the ✦ need's own progress, (0, 0) when it costs none.
+func points_need(id: String) -> Vector2i:
+	var p: int = node(id).get("points", 0)
+	return Vector2i(clampi(points, 0, p), p)
+
 func _quest(id: String, i: int) -> bool:
 	var q: Dictionary = node(id)["quests"][i]
 	if not q["kind"] in FACTS:
@@ -361,6 +366,10 @@ func claim(id: String, sim: ParkSim = null) -> bool:
 	claimed.append(id)
 	pins.erase(id)
 	auto_pin()
+	if id == DATA["start"].keys()[-1] and not "park_theme" in pins:  # ch. 1 done: the theme's needs stay in view
+		if pins.size() >= MAX_PINS:
+			pins.remove_at(0)  # the oldest pin
+		pins.push_front("park_theme")
 	for g: Dictionary in d["gets"]:
 		match g["type"]:
 			"points", "money", "xp":

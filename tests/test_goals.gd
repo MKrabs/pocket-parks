@@ -96,7 +96,7 @@ func _initialize() -> void:
 	screen.close()
 	screen.scroll.step(5.0)
 	claim.call("book", "start_book", 0)
-	ok(g.finished() and main.hud.visit.visible and sim.tree.pins.is_empty(), "all done: Visit shows, no pins left")
+	ok(g.finished() and main.hud.visit.visible and sim.tree.pins == ["park_theme"], "all done: Visit shows, Choose a theme pinned")
 	ok(Buildings.active == "park", "still the neutral pack: no theme switch")
 
 	# save round trip

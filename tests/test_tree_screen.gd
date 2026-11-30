@@ -27,12 +27,39 @@ func _initialize() -> void:
 	t.points = 1
 	ok(TreeScreen.claimable(t) == 3, "1 ✦: lv2, plot 1 and 2×1 are claimable (%d)" % TreeScreen.claimable(t))
 	var c := TreeScreen.card_info(t, "park_shed2", 0)
-	ok(c["state"] == "locked" and c["needs"][0] == ["After: Building level 2", false], "a locked card says after what: %s" % [c["needs"]])
-	ok(c["needs"].has(["$300", false]) and c["gets"] == ["2 builder sheds"], "money need unmet, gets: %s" % [c["gets"]])
+	ok(c["state"] == "locked" and c["needs"][0] == ["Claim Building level 2 first", false, "", ""], "a locked card says what it waits for: %s" % [c["needs"]])
+	ok(c["needs"].has(["$300", false, "", ""]) and c["gets"] == ["2 builder sheds"], "money need unmet, gets: %s" % [c["gets"]])
 	var hidden := TreeScreen.card_info(t, "park_spec", 0)
 	ok(hidden["state"] == "hidden" and hidden["needs"].is_empty() and hidden["gets"] == ["Builder specialties"],
 		"a hidden card shows what it gives, not how")
-	ok(TreeScreen.card_info(t, "park_lv2", 0)["needs"] == [["1 park point", true]], "a buy node needs its ✦")
+	ok(TreeScreen.card_info(t, "park_lv2", 0)["needs"] == [["1 of 1 park point", true, "", "point"]], "a buy node needs its ✦")
+	# NEW4: the ✦ need's progress, what a locked node waits for, the best day under a day mission
+	var lv3 := TreeScreen.card_info(t, "park_lv3", 0)
+	ok(t.points_need("park_lv3") == Vector2i(1, 2) and TreeScreen.points_text(t.points_need("park_lv3")) == "1 of 2 park points",
+		"1 ✦ toward a 2 ✦ node: 1 of 2")
+	ok(t.points_need("park_guard") == Vector2i.ZERO, "a mission costs no ✦")
+	ok(lv3["state"] == "hidden", "(hidden: no needs shown)")
+	ok(TreeScreen.locked_text(t, "park_catch") == "Claim Hire a guard first", "locked: what it waits for")
+	ok(TreeScreen.locked_text(t, "park_theme") == "Claim A happy day, Caught! and Got away first", "all of: every parent still missing")
+	t.claimed.append("park_catch")
+	ok(TreeScreen.locked_text(t, "park_theme") == "Claim A happy day and Got away first", "all of: only the missing ones")
+	t.claimed.erase("park_catch")
+	ok(TreeScreen.best_day(t, "mood_day") == "", "no day yet: no best day")
+	t.note_day(57.6)
+	t.note_day(41.0)
+	ok(TreeScreen.best_day(t, "mood_day") == "Best day: 58" and TreeScreen.best_day(t, "fines") == "", "best day: 58 (rounded)")
+	t.note("strolls", 4)
+	t.claimed.append("park_types")
+	var mood := TreeScreen.card_info(t, "park_mood", 0)
+	ok(mood["needs"] == [["A day with an average guest mood of 70", false, "Best day: 58", ""]], "the mood card: %s" % [mood["needs"]])
+	ok(TreeScreen.card_info(t, "park_strolls", 0)["needs"][1] == ["10 lovely strolls in a day", false, "Best day: 4", ""],
+		"strolls too, under the lock line")
+	t.claimed.erase("park_types")
+	# the ✦ dot: last on the rim, fills with the points held; the others fill in order
+	ok(TreeNodeView.dot_fill(2, 1, 3, Vector2i(1, 2)) == 0.5 and TreeNodeView.dot_fill(0, 1, 3, Vector2i(1, 2)) == 1.0
+		and TreeNodeView.dot_fill(1, 1, 3, Vector2i(1, 2)) == 0.0, "1 quest met, 1 of 2 ✦: one dot, a half star")
+	ok(TreeNodeView.dot_fill(0, 1, 2, Vector2i(2, 2)) == 0.0 and TreeNodeView.dot_fill(1, 1, 2, Vector2i(2, 2)) == 1.0,
+		"✦ met, quest not: the star full, the quest dot empty")
 	ok(TreeScreen.get_text({"type": "cap", "key": "variants", "n": 2}) == "Bigger stands: the 2×2 size"
 		and TreeScreen.get_text({"type": "points", "n": 2}) == "2 park points", "gets lines")
 
@@ -56,6 +83,19 @@ func _initialize() -> void:
 	ok(ParkTree.of(p.state()).pins == p.pins, "pins survive a save")
 	p.unpin("park_plot1")
 	ok(p.pins == ["start_path", "park_lv2"], "unpin")
+	# ch. 1 done: Choose a theme pins itself, in the oldest pin's place when full; an unpin sticks
+	p.pin("park_plot1")
+	for id: String in ParkTree.DATA["start"]:
+		p.quests[id + "/0"] = true
+	p.note("book", 1)
+	for id: String in ParkTree.DATA["start"]:
+		if id == "start_book":  # the player unpinned the last goal and pinned something else: pins full
+			p.unpin(id)
+			p.pin("park_var1")
+		p.claim(id)
+	ok(p.pins == ["park_theme", "park_plot1", "park_var1"], "Choose a theme pinned, the oldest (Building level 2) out: %s" % [p.pins])
+	p.unpin("park_theme")
+	ok(not "park_theme" in ParkTree.of(p.state()).pins, "unpinned, it stays unpinned after a load")
 	# the hero card: waits until the roller reaches it, rides its inner edge, stops at its place
 	ok(TreeScreen.hero_x(400.0, 144.0, 480.0, Vector2(640, 640)) == 400.0, "going left: waits while the rollers are shut")
 	ok(TreeScreen.hero_x(400.0, 144.0, 480.0, Vector2(300, 980)) == 300.0, "rides the left roller's inner edge")
