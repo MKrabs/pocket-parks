@@ -5,18 +5,30 @@ extends SceneTree
 
 const STATES := ["hidden", "locked", "open", "claimable", "claimed"]
 
-class Board extends Node2D:
+class Pulse extends Node2D:  # the claimable nodes, the only ones that move: redrawn every frame
 	var t := 0.0
-
 	func _process(delta: float) -> void:
 		t += delta
 		queue_redraw()
+	func _draw() -> void:
+		for k in 2:
+			TreeNodeView.draw_node(self, Vector2(390, 100 + k * 100), ["do", "buy"][k], "claimable", ["heart", "level_up"][k],
+				["", "building"][k], 0, 3, t)
+		TreeNodeView.draw_node(self, Vector2(830, 160), "buy", "claimable", "paw", "2", 2, 2, t)
+
+class Board extends Node2D:  # everything still, drawn once
+	var t := 0.0
+
+	func _ready() -> void:
+		add_child(Pulse.new())
 
 	func _draw() -> void:
 		_label("hidden · locked · open · claimable · claimed", Vector2(60, 34))
 		for k in 2:
 			var kind: String = ["do", "buy"][k]
 			for i in STATES.size():
+				if STATES[i] == "claimable":
+					continue
 				var at := Vector2(90 + i * 100, 100 + k * 100)
 				var done := 1 if STATES[i] == "open" else 0
 				TreeNodeView.draw_node(self, at, kind, STATES[i], ["heart", "level_up"][k], ["", "building"][k], done, 3, t)
@@ -35,7 +47,6 @@ class Board extends Node2D:
 		TreeNodeView.draw_knot(self, k1, true)
 		TreeNodeView.draw_node(self, a1, "do", "claimed", "coin", "", 0, 0, t)
 		TreeNodeView.draw_node(self, a2, "buy", "claimed", "building", "up", 0, 0, t)
-		TreeNodeView.draw_node(self, c1, "buy", "claimable", "paw", "2", 2, 2, t)
 		var b1 := Vector2(940, 100); var b2 := Vector2(940, 220); var k2 := Vector2(1060, 160); var c2 := Vector2(1130, 160)
 		TreeNodeView.draw_edge(self, b1, k2, true); TreeNodeView.draw_edge(self, b2, k2, false)
 		TreeNodeView.draw_edge(self, k2, c2, false)
