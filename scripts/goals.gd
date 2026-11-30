@@ -18,6 +18,7 @@ const LIST := [
 	{"text": "Open the park tree",
 		"line": "Everything to come is in your park tree. Click the ✦ by your park's name, or press P."},
 ]
+const CLAIM_LINE := "Well done! Click its pin to claim it."  # the current goal is met but not claimed yet
 const FAREWELL := "It's yours now."
 const WARNING := "Some guests aren't who they seem. A guard helps."
 const ACTORS_DAY := 3  # a new park gets only honest guests before this day
@@ -46,6 +47,10 @@ func done(i: int, map: ParkMap, sim: ParkSim) -> bool:
 		4: return _decor_by_path(map)
 		5: return sim.tree.facts.has("book")  # TreeScreen.open() notes it
 	return true
+
+## What the caretaker says now: the current goal's line, or CLAIM_LINE once the park already meets it.
+func line(map: ParkMap, sim: ParkSim) -> String:
+	return CLAIM_LINE if done(step, map, sim) else LIST[step]["line"]
 
 ## Ch. 1 of the park tree drives the goals: the step is how many of its nodes are claimed, in order. True if it moved.
 func follow(t: ParkTree) -> bool:

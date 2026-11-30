@@ -385,7 +385,7 @@ func _tick_goals(delta: float) -> void:
 	_line_in -= delta
 	if _line_in <= 0.0:
 		_line_in = LINE_EVERY
-		walkers.say(WalkerView.KEEPER, Goals.LIST[goals.step]["line"])
+		walkers.say(WalkerView.KEEPER, goals.line(zoo.map, sim))
 
 func _goal_changed() -> void:
 	hud.visit.visible = goals.finished()

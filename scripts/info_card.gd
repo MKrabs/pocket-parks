@@ -354,7 +354,9 @@ func _building() -> void:
 	if builder:
 		for b: Button in specs.get_children():
 			b.visible = b.get_meta("spec") in map.spec_choices(origin)
-			b.set_pressed_no_signal(b.get_meta("spec") in map.specs(origin))
+			var s: String = b.get_meta("spec")
+			b.set_pressed_no_signal(s in map.specs(origin))
+			b.text = spec_line(map, origin, s) if b.button_pressed else Specialties.ALL[s]["name"]  # one row per specialty
 			b.queue_redraw()
 
 	var cost := map.upgrade_cost(origin)
@@ -478,13 +480,14 @@ func _builder_line() -> String:
 		return "Builder shed · houses one builder"
 	var j := sim.job_of(b)
 	var doing := "resting at home" if j.is_empty() else "building the %s" % Buildings.get_def(j["id"])["name"]
-	var have: Array = map.specs(origin).map(func(s: String) -> String: return spec_line(map, origin, s))
-	var free := map.cap("specialties") - have.size()
-	if have.is_empty():
-		have.append("Specialty: pick one below" if free > 0 else "Specialties open in the park tree")
+	var n := map.specs(origin).size()  # their levels are on the specialty buttons below
+	var free := map.cap("specialties") - n
+	var hint := ""
+	if n == 0:
+		hint = "\nSpecialty: pick one below" if free > 0 else "\nSpecialties open in the park tree"
 	elif free > 0:
-		have.append("Pick a second specialty below")
-	return "Builder shed · home of %s\n%s is %s\n%s" % [b["name"], b["name"], doing, "\n".join(have)]
+		hint = "\nPick a second specialty below"
+	return "Builder shed · home of %s\n%s is %s%s" % [b["name"], b["name"], doing, hint]
 
 ## "Water Lv 2 · ×2 · 14/30 XP" (or "max"): level, build speed on its buildings, XP to the next level for the builder at `shed`.
 static func spec_line(m: ParkMap, shed: Vector2i, s: String) -> String:

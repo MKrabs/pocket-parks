@@ -19,6 +19,7 @@ func _process(_delta: float) -> bool:
 	main.hud.speed = 0
 	main.sim.money = 2000
 	main.zoo.map.money = 2000
+	main.sim.tree.claimed.append_array(ParkTree.DATA["start"].keys() + ["park_spec"])  # a specialty slot
 	main.zoo.map.toggle_specialty(shed, "carpenter")
 	main.zoo.map.spec_xp[shed] = {"carpenter": 9}
 	main.zoo.selected = "snack_stand"

@@ -32,6 +32,7 @@ func _initialize() -> void:
 		sim.tree.update(map, sim)
 		var m := sim.money
 		var at := g.step
+		ok(g.line(map, sim) == Goals.CLAIM_LINE, "%s: met, so the caretaker says to claim it" % what)
 		screen.open_pin(id)
 		ok(screen.card.visible and screen.pin_mode and screen.card_id == id, "%s: the pin opens its card" % what)
 		ok(sim.tree.state_of(id) == "claimable", "%s: claimable (%s)" % [what, sim.tree.state_of(id)])
@@ -42,9 +43,12 @@ func _initialize() -> void:
 		ok(not id in sim.tree.pins, "%s: unpinned" % what)
 		main._tick_goals(0.0)
 		ok(g.step == at + 1, "%s moves on once" % what)
+		if not g.finished():
+			ok(g.line(map, sim) == Goals.LIST[g.step]["line"], "%s: the caretaker moves on to the next goal's line" % what)
 
 	sim.tree.update(map, sim)
 	ok(sim.tree.state_of("start_gate") == "open", "goal 1 waits for the repair")
+	ok(g.line(map, sim) == Goals.LIST[0]["line"], "before the repair the caretaker talks about the gate")
 	sim.repair(gate)
 	claim.call("repair", "start_gate", 100)
 	ok(main.identity.is_open() and main.identity._head.text == "Name your park", "then the identity card asks for the park's name")
