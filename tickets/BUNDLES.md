@@ -6,7 +6,7 @@ straight into tickets; Claude sorts the Inbox into bundles when one closes. `./t
 bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 
 ## Now
-- ch1 — Chapter 1 for strangers. Done when: a new player finishes chapter 1 and picks a first theme without help, and can't get stuck (✦ dead end, money below zero, missions that can't be done alone). From GATE7 → Clarity, plus bugs 4, 5, 12.
+- ch1 — Chapter 1 for strangers. Done when: a new player finishes chapter 1 and picks a first theme without help, and can't get stuck (✦ dead end, missions that can't be done alone). Money may go negative (owner, 2026-11-30). From GATE7 → Clarity, plus bugs 4, 5.
 
 ## Next
 - tree — The tree feels finished. Done when: claims, chapter ends, cards and ribbons feel right to the owner. From GATE7 → Tree feel, plus TREE19, TREE21.
@@ -15,7 +15,7 @@ bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 - life — Park life: day and night instead of the next-day popup, upgrades you can see, livelier park, staff homes. From GATE7 → Park life.
 - themes — Rethink themes: dropping, cinema types, tier 3 signatures (THEME10, THEME11, TIER3).
 - social — Play the social layer with a friend (GATE5).
-- economy — Money balance: too much money mid-game, queuing every upgrade is overpowered (GATE7, GATE8).
+- economy — Money pressure: players should fear losing money at first; going negative is allowed, bills and the like to design here. Also too much money mid-game, queuing every upgrade is overpowered (GATE7, GATE8).
 - world — New worlds: biomes, an earned premium currency, starting as a visitor (BIOME, PREM, VISIT0).
 
 ## Inbox

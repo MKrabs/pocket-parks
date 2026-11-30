@@ -90,6 +90,11 @@ catching, collecting fines) is playable solo.
 - **Lending builders** (needs networking): a friend requests one of your builders, and **the owner sets the price**.
   The builder works in their park. Parked until M4.
 
+## Money (Decided by owner 2026-11-30)
+Money **can go negative**. Early on, players should be afraid of losing money; that pressure is wanted, not a bug. Today
+only wages can push it below 0. Bills and other money pressure get designed later (the `economy` bundle). Buying still
+needs the money up front.
+
 ## Park level (changed 2026-11-30)
 Guests served and happiness fill an XP ring. **Each level-up gives 1 park point (✦)** and nothing else (Default). Everything
 the level used to unlock (sheds, maximum building level, specialties, plots, size variants, fences, animals) moves into the

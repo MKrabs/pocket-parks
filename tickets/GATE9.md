@@ -2,7 +2,7 @@
 id: GATE9
 title: Owner plays chapter 1 like a stranger and picks a first theme
 status: todo
-deps: NEW1, NEW2, NEW3, NEW4, NEW5
+deps: NEW1, NEW2, NEW4, NEW5
 area: decision
 parent: ch1
 human: true
@@ -11,7 +11,7 @@ since:
 ---
 ## Goal
 Close the `ch1` bundle. Done when: a new player finishes chapter 1 and picks a first theme without help, and can't get
-stuck. Play a fresh park up to the theme picker. Then `./tix done GATE9` and `./tix close`.
+stuck (money may go negative, but you can recover). Play a fresh park up to the theme picker. Then `./tix done GATE9` and `./tix close`.
 New notes go to the Inbox in tickets/BUNDLES.md.
 
 ## Checklist
@@ -23,8 +23,8 @@ Fresh park: `mv ~/.local/share/godot/app_userdata/"Pocket Parks"/park.json{,.bak
 - [ ] Visit a bot park and send 5 guests → both missions are claimable
 - [ ] Fines and a busy day tick their missions (strolls, guests in a day)
 
-**Money (NEW3)**
-- [ ] Spend nearly everything, let a day end with staff: money stops at 0, and you're told wages were short
+**Money (no ticket: going negative is allowed)**
+- [ ] Spend nearly everything and let a day end with staff: money may go negative, and you can still climb back out
 
 **The tree explains itself (NEW4)**
 - [ ] A locked node's card says what it waits for
