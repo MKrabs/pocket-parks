@@ -273,7 +273,10 @@ static func nodes() -> Dictionary:
 				_add(ch, id, DATA[ch][id])
 		for t: String in Goals.DIRECTIONS:  # Branch out: 3 of the theme's attractions open the second-theme picker
 			var ids: Array = Buildings.themes()[t].keys().filter(func(b: String) -> bool: return Buildings.get_def(b)["role"] == "attraction")
-			_add(t, t + "_branch", {"parents": ["zoo_species"] if t == "zoo" else [], "icon": "hammer", "badge": "ribbon",
+			# Same depth everywhere: gate -> first attraction -> 2-✦ main-line node -> Branch out (4 ✦ in).
+			var after: String = {"zoo": "zoo_wall", "festival": "festival_lawn", "cinema": "cinema_lobby",
+				"amusement": "amusement_wheel", "conference": "conference_expo"}[t]
+			_add(t, t + "_branch", {"parents": [after], "icon": "hammer", "badge": "ribbon",
 				"quests": [{"text": "3 different attractions", "kind": "types", "n": 3, "ids": ids}], "gets": [{"type": "theme_pick"}]})
 	return _nodes
 

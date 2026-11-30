@@ -164,7 +164,8 @@ check progress and to plan.
   screen**. Amusement: ticket arch → teacups → Ferris wheel → **coaster**. Conference: registration desk → booth → expo
   stand & pavilion → **main stage**. A theme may play around its name in its node names ("Premiere", "Spin faster",
   "Churros!", "Coffee for all").
-  **Branch out** (a mission deep in the first theme: 3 different attractions of that theme) opens the picker for a second
+  **Branch out** (a mission: 3 different attractions of that theme) hangs off the 2 ✦ node of the main line (zoo: wall
+  habitat), 4 ✦ in, same depth in every theme; it opens the picker for a second
   theme. Tier 3 signatures stay with TIER3.
 
 **The tree screen**

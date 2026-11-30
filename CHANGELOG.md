@@ -7,6 +7,8 @@ and the game shows the latest entry in its "What's new" card.
 ## [Unreleased]
 
 ### Changed
+- **Branch out** (opens your second theme) now sits deeper in your first theme: it comes after the
+  second big building on the main line (the Wall Habitat in the zoo), 4 ✦ in.
 - **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
   The park stays closed (no guests, no groups from friends) until you open the gate.
   Existing parks are not affected.

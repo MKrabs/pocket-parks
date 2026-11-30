@@ -261,6 +261,11 @@ func _init() -> void:
 	var old := ParkTree.of({"opened": true, "themes": ["zoo"], "tiers": {"zoo": 2}, "good_day": true, "caught": true})
 	ok(old.chapters() == ["start"] and old.caught, "a 2026-11-27 tree loads as a fresh one (its catch kept)")
 
+	# Branch out sits deep: after the 2-✦ main-line node of every theme (4 ✦ in).
+	var deep := {"zoo": "zoo_wall", "festival": "festival_lawn", "cinema": "cinema_lobby", "amusement": "amusement_wheel", "conference": "conference_expo"}
+	ok(Goals.DIRECTIONS.keys().all(func(th: String) -> bool: return ParkTree.node(th + "_branch")["parents"] == [deep[th]] and ParkTree.node(deep[th])["points"] == 2),
+		"Branch out: hangs off each theme's 2-✦ main-line node")
+
 	# No soft-lock: from a fresh park, claiming whatever is claimable in random orders (with random drops), an unpaid
 	# ✦ earner in the open chapters is always reachable without spending ✦.
 	var rng := RandomNumberGenerator.new()
