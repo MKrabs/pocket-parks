@@ -46,6 +46,23 @@ func _initialize() -> void:
 	ok(TreeScreen.card_info(t, "zoo_gate", 0)["drop"] and not TreeScreen.card_info(t, "zoo_habitat", 0)["drop"]
 		and not TreeScreen.card_info(t, "park_lv2", 0)["drop"], "Drop only on a theme's root")
 
+	# pins: ch. 1 pins its next node itself; up to 3; a claim or a drop unpins; they survive a save
+	var p := ParkTree.new()
+	ok(p.pins == ["start_gate"], "a new tree pins the first goal")
+	p.opened.append("park")
+	ok(p.pin("park_lv2") and p.pin("park_plot1") and not p.pin("park_var1") and not p.pin("park_lv2"), "up to 3, once each")
+	p.quests["start_gate/0"] = true
+	ok(p.claim("start_gate") and p.pins == ["start_path", "park_lv2", "park_plot1"], "the next goal pins itself first, the gate unpins: %s" % [p.pins])
+	ok(ParkTree.of(p.state()).pins == p.pins, "pins survive a save")
+	p.unpin("park_plot1")
+	ok(p.pins == ["start_path", "park_lv2"], "unpin")
+	# the hero card: waits until the roller reaches it, rides its inner edge, stops at its place
+	ok(TreeScreen.hero_x(400.0, 144.0, 480.0, Vector2(640, 640)) == 400.0, "going left: waits while the rollers are shut")
+	ok(TreeScreen.hero_x(400.0, 144.0, 480.0, Vector2(300, 980)) == 300.0, "rides the left roller's inner edge")
+	ok(TreeScreen.hero_x(400.0, 144.0, 480.0, Vector2(128, 1152)) == 144.0, "stops at its place")
+	ok(TreeScreen.hero_x(400.0, 656.0, 480.0, Vector2(500, 1000)) == 520.0, "going right: its right side on the right roller")
+	ok(TreeScreen.hero_x(400.0, 656.0, 480.0, Vector2(128, 1152)) == 656.0, "and stops at its place")
+
 	# caps come from the sim's tree; a level-up gives 1 ✦
 	var m := ParkMap.new()
 	m.money = 1 << 20

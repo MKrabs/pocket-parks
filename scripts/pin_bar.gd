@@ -1,0 +1,100 @@
+class_name PinBar
+extends VBoxContainer
+# Pinned park-tree nodes under the park name (docs/design/game.md → Pins), where the goal card was: the node as it
+# looks in the tree, its name and progress dots. A claimable pin glows. A click emits `pressed` (its card opens).
+
+signal pressed(id: String)
+
+const ICON := 40.0
+const DOT := 4.0
+
+var _drawn: Array = []  # [[id, state, needs]] the rows were built for
+
+class Icon extends Control:  # the node on a patch of night sky; redraws every frame only while claimable
+	var d: Dictionary
+	var state := ""
+	var n := Vector2i.ZERO
+	var t := 0.0
+	func _process(delta: float) -> void:
+		if state == "claimable":
+			t += delta
+			queue_redraw()
+	func _draw() -> void:
+		var c := size * 0.5
+		draw_colored_polygon(Squircle.points(c, c, 4.0, 32), Palette.DEEP_NIGHT)
+		draw_set_transform(c, 0.0, Vector2.ONE * 0.5)
+		TreeNodeView.draw_node(self, Vector2.ZERO, d["kind"], state, d["icon"], d["badge"], n.x, n.y, t, false)
+
+func _ready() -> void:
+	add_theme_constant_override("separation", 6)
+	size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+
+## Rebuild the rows when a pin, its state or its progress changed (cheap to call every second).
+func show_pins(t: ParkTree) -> void:
+	var now: Array = t.pinned().map(func(id: String) -> Array: return [id, t.state_of(id), t.needs_done(id)])
+	if now == _drawn:
+		return
+	var glowing := _drawn.filter(func(r: Array) -> bool: return r[1] == "claimable").map(func(r: Array) -> String: return r[0])
+	_drawn = now
+	for c in get_children():
+		c.free()
+	for r: Array in now:
+		var row := _row(r[0], r[1], r[2])
+		add_child(row)
+		if r[1] == "claimable" and not r[0] in glowing:
+			row.pivot_offset = row.get_combined_minimum_size() * 0.5
+			Motion.bounce(row)
+
+func _row(id: String, state: String, n: Vector2i) -> PanelContainer:
+	var p := PanelContainer.new()
+	var st := BuildBar.box(Palette.BUTTER if state == "claimable" else Palette.STONE, 20)
+	st.set_content_margin_all(6)
+	st.content_margin_right = 14
+	p.add_theme_stylebox_override("panel", st)
+	p.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	p.tooltip_text = "Claim it" if state == "claimable" else "Open its card"
+	p.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			p.accept_event()
+			pressed.emit(id))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 10)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var icon := Icon.new()
+	icon.d = ParkTree.node(id)
+	icon.state = state
+	icon.n = n
+	icon.custom_minimum_size = Vector2(ICON, ICON)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	row.add_child(icon)
+	var col := VBoxContainer.new()
+	col.alignment = BoxContainer.ALIGNMENT_CENTER
+	col.add_theme_constant_override("separation", 3)
+	var name := Hud._label(15)
+	name.add_theme_font_override("font", Palette.FONT_BOLD)
+	name.text = ParkTree.node(id)["name"]
+	col.add_child(name)
+	var dots := Control.new()
+	dots.custom_minimum_size = Vector2(dots_width(n), DOT * 2.0 + 2.0)
+	dots.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	dots.draw.connect(func() -> void: _draw_dots(dots, n))
+	col.add_child(dots)
+	row.add_child(col)
+	p.add_child(row)
+	return p
+
+static func dots_width(n: Vector2i) -> float:
+	return 40.0 if not TreeNodeView.uses_dots(n.y) else n.y * DOT * 3.0
+
+## One dot per need, filled once met; 4 or more needs: a "2/6" count instead (as on the node).
+static func _draw_dots(c: Control, n: Vector2i) -> void:
+	var y := c.size.y * 0.5
+	if not TreeNodeView.uses_dots(n.y):
+		c.draw_string(Palette.FONT_BOLD, Vector2(0, y + 5.0), "%d/%d" % [n.x, n.y], HORIZONTAL_ALIGNMENT_LEFT, -1, 13, Color(Palette.INK, 0.7))
+		return
+	for i in n.y:
+		var at := Vector2(DOT + i * DOT * 3.0, y)
+		if i < n.x:
+			c.draw_circle(at, DOT, Palette.MOSS, true, -1.0, true)
+		else:
+			c.draw_circle(at, DOT - 0.75, Color(Palette.INK, 0.45), false, 1.5, true)

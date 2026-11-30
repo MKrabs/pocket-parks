@@ -1,6 +1,7 @@
 extends SceneTree
-# First-start goals (docs/design/game.md → First start): each completes from map/sim state, rewards pay once,
-# goal 6 is opening the park tree, Skip marks all done, progress survives a save.
+# First-start goals as chapter 1 of the park tree (docs/design/game.md → First start, Pins): each node pins itself in
+# turn under the park name, its quest completes from map/sim state, claiming it from the pin's card pays the tree's
+# reward once and moves the goal on; progress survives a save.
 
 var failed := false
 func ok(cond: bool, msg: String) -> void:
@@ -19,56 +20,79 @@ func _initialize() -> void:
 	var sim: ParkSim = main.sim
 	var map: ParkMap = main.zoo.map
 	var g: Goals = main.goals
+	var screen: TreeScreen = main.tree_screen
 	var gate: Vector2i = main.SEED[0][1]
-	ok(g.step == 0 and main.goal_card.visible and not main.walkers.keeper.is_empty(), "a new park starts at goal 1, card and caretaker out")
+	ok(g.step == 0 and sim.tree.pins == ["start_gate"] and not main.walkers.keeper.is_empty(),
+		"a new park starts at goal 1: its node pinned, the caretaker out (%s)" % [sim.tree.pins])
+	ok(main.hud.pin_bar.get_child_count() == 1, "one pin under the park name")
 	ok(not main.identity.is_open(), "no identity card on the first launch")
 
-	# 1: repair the gate
-	var pay := func(what: String, money: int, xp: int) -> void:
+	# claim the current goal from its pin's card: pays the node's gets once, the next node pins itself
+	var claim := func(what: String, id: String, money: int) -> void:
+		sim.tree.update(map, sim)
 		var m := sim.money
-		var x := sim.xp
 		var at := g.step
+		screen.open_pin(id)
+		ok(screen.card.visible and screen.pin_mode and screen.card_id == id, "%s: the pin opens its card" % what)
+		ok(sim.tree.state_of(id) == "claimable", "%s: claimable (%s)" % [what, sim.tree.state_of(id)])
+		screen.claim(id)
 		main._tick_goals(0.0)
-		ok(g.step == at + 1 and sim.money == m + money and sim.xp == x + xp, "%s done, paid $%d %d XP" % [what, money, xp])
+		ok(g.step == at + 1 and sim.money == m + money, "%s claimed, paid $%d (step %d, $%d)" % [what, money, g.step, sim.money - m])
+		ok(not screen.card.visible and not screen.is_open() and screen.queue.back()["id"] == id, "%s: its fuse waits for the tree" % what)
+		ok(not id in sim.tree.pins, "%s: unpinned" % what)
 		main._tick_goals(0.0)
-		ok(g.step == at + 1 and sim.money == m + money and sim.xp == x + xp, "%s pays once" % what)
-	main._tick_goals(0.0)
-	ok(g.step == 0, "goal 1 waits for the repair")
+		ok(g.step == at + 1, "%s moves on once" % what)
+
+	sim.tree.update(map, sim)
+	ok(sim.tree.state_of("start_gate") == "open", "goal 1 waits for the repair")
 	sim.repair(gate)
-	pay.call("repair", 50, 0)
+	claim.call("repair", "start_gate", 100)
 	ok(main.identity.is_open() and main.identity._head.text == "Name your park", "then the identity card asks for the park's name")
+	ok(sim.tree.pins == ["start_path"], "the next goal pins itself")
 
 	# 2: connect the gate to the path
 	for x: int in main.SEED_GAPS:
 		map.place("park_path", Vector2i(x, 11))
 	sim.load_map(map)
-	pay.call("connect", 0, 10)
+	claim.call("connect", "start_path", 100)
 
 	# 3: a snack stand beside the path
 	map.place("park_cart", Vector2i(10, 12))
 	sim.load_map(map)
-	pay.call("snack stand", 60, 0)
-	ok(main.goal_card._open.visible, "goal 4 shows the Open button")
+	claim.call("snack stand", "start_snack", 150)
 
-	# 4: open the gate
-	ok(not sim.open, "still closed before the button")
-	main.goal_card.open_pressed.emit()
-	pay.call("open", 0, 20)
+	# 4: open the gate, from the pin's card
+	screen.open_pin("start_open")
+	var go: Button = screen.card.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Open the gate").front()
+	ok(go != null and not sim.open, "goal 4's card has Open the gate")
+	var row: Node = screen.card.find_children("*", "Button", true, false).filter(func(b: Button) -> bool: return b.text == "Close").front().get_parent()
+	ok((row.get_child(-1) as Button).text == "Open in tree", "Open in tree is last in the row, so Close stays put when it goes")
+	go.pressed.emit()
+	ok(sim.open, "the gate opens")
+	screen.back()
+	claim.call("open", "start_open", 0)
 
 	# 5: a tree beside a path (the seeded trees aren't)
-	ok(not g.done(4, map, sim), "no tree beside a path yet")
 	map.place("park_tree", Vector2i(11, 10))
 	sim.load_map(map)
-	pay.call("tree", 50, 0)
+	claim.call("tree", "start_tree", 0)
 
-	# 6: open the park tree (the theme comes later, from the tree)
-	ok(Goals.LIST[5]["text"] == "Open the park tree", "goal 6 is the park tree")
-	main._tick_goals(0.0)
-	ok(g.step == 5, "goal 6 waits for the tree")
-	main.tree_screen.open()
-	main.tree_screen.close()
-	pay.call("park tree", 0, 30)
-	ok(g.finished() and not main.goal_card.visible, "all done: the card hides")
+	# 6: open the park book: the tree opens on A fresh start and plays the queued claims, one by one
+	screen.open()
+	ok(screen.chapter == "start" and screen._dots["start_gate"].state == "claimable", "the tree shows ch. 1 as before the claims")
+	screen.scroll.step(5.0)
+	var played := 0
+	for i in 2000:
+		screen._process(1.0 / 30.0)
+		if not screen._anim.is_empty() and screen._anim["t"] == 0.0:
+			played += 1
+		if screen.queue.is_empty() and screen._anim.is_empty():
+			break
+	ok(played == 5 and screen._dots["start_tree"].state == "claimed", "all five fuses played (%d)" % played)
+	screen.close()
+	screen.scroll.step(5.0)
+	claim.call("book", "start_book", 0)
+	ok(g.finished() and main.hud.visit.visible and sim.tree.pins.is_empty(), "all done: Visit shows, no pins left")
 	ok(Buildings.active == "park", "still the neutral pack: no theme switch")
 
 	# save round trip
@@ -79,12 +103,5 @@ func _initialize() -> void:
 	var back := Goals.of(SaveGame.from_text(SaveGame.to_text(d))["goals"])
 	ok(back.step == 3, "progress survives a save round trip")
 	ok(Goals.of({}).finished(), "a save from before the goals has them done")
-
-	# skip
-	var fresh := ParkSim.new(map, 3)
-	fresh.open = false
-	var s := Goals.new()
-	s.skip(fresh)
-	ok(s.finished() and fresh.open, "Skip marks every goal done and opens the park")
 	Buildings.use("zoo")
 	done()

@@ -32,6 +32,11 @@ var _anim := {}  # a claim playing: {id, t, before: id -> state}
 var _switch := {}  # a chapter switch playing: {t, to}
 var _refresh_in := 0.0
 var _confirm_drop := false
+var _float := Control.new()  # holds the card above the scroll (in screen px), so it can ride a roller
+var pin_mode := false  # the card was opened from a pin, over the park, with Open in tree
+var queue: Array = []  # claims made outside the tree, still to play: {id, before: ParkTree}
+var _hero := {}  # Open in tree playing: {from, to} card x
+var _shown := false  # the scroll is fully open
 
 class SkyArea extends Control:  # the scroll's content: passes clicks, drags and wheels to the map, not the park
 	var screen: TreeScreen
@@ -119,6 +124,9 @@ func _ready() -> void:
 	scroll.closed.connect(func() -> void:
 		map.process_mode = Node.PROCESS_MODE_DISABLED
 		closed.emit())
+	scroll.opened.connect(func() -> void:
+		_shown = true
+		_hero = {})
 	map.next_constellation = 6.0
 	map.content.add_child(_layer)
 	map.content.add_child(_hub)
@@ -133,8 +141,11 @@ func _ready() -> void:
 	box.set_content_margin_all(22)
 	card.add_theme_stylebox_override("panel", box)
 	card.visible = false
-	sky.add_child(card)
 	add_child(scroll)
+	_float.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_float.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_float.add_child(card)
+	add_child(_float)
 	map.process_mode = Node.PROCESS_MODE_DISABLED
 
 func is_open() -> bool:
@@ -146,17 +157,51 @@ func toggle() -> void:
 	else:
 		open()
 
-func open(ch := "") -> void:
+## Open on chapter `ch` (default: where a queued claim waits, else the newest chapter).
+func open(ch := "", keep_card := false) -> void:
 	map.process_mode = Node.PROCESS_MODE_INHERIT
 	sim.tree.note("book", 1)  # "Open your park book" (ch. 1)
-	_close_card()
-	_build(ch if ch != "" else default_chapter(sim.tree))
+	if not keep_card:
+		_close_card()
+	if ch == "":
+		ch = default_chapter(sim.tree)
+		if not queue.is_empty() and ParkTree.node(queue[0]["id"])["chapter"] in sim.tree.opened:
+			ch = ParkTree.node(queue[0]["id"])["chapter"]
+	_build(ch)
 	map.center_on(Vector2.ZERO, false)
+	_shown = false
 	scroll.open()
 
 func close() -> void:
 	_close_card()
+	_shown = false
 	scroll.close()
+
+## A pin was clicked: its card, over the park, centred (or the tree's own card when the tree is up).
+func open_pin(id: String) -> void:
+	if is_open():
+		open_card(id)
+		return
+	card_id = id
+	pin_mode = true
+	_confirm_drop = false
+	var r := card_rect(true)
+	r.position.x = (scroll.size.x - r.size.x) / 2.0
+	_place_card(r)
+	card.visible = true
+	_fill_card()
+	Motion.pop(card)
+
+## Open in tree (the pin card): the scroll opens on the node's chapter, and the card rides the inner edge of the
+## roller on its side until it reaches its place in the half-half view, then stops while the roller goes on.
+func open_in_tree() -> void:
+	var id := card_id
+	pin_mode = false
+	open(ParkTree.node(id)["chapter"], true)
+	var right: bool = _pos[id].x > 0.0
+	_hero = {"from": card.position.x, "to": card_rect(right).position.x}
+	map.center_on(_pos[id] - Vector2((1.0 if right else -1.0) * sky.size.x / 4.0 / map.zoom, 0.0), false)
+	_fill_card()
 
 ## Esc: the card first, then the scroll.
 func back() -> void:
@@ -175,18 +220,36 @@ func show_chapter(ch: String) -> void:
 	_tabs()
 
 func _process(delta: float) -> void:
+	if not _hero.is_empty():
+		card.position.x = hero_x(_hero["from"], _hero["to"], card.size.x, scroll.inner_edges())
 	if not is_open():
+		if pin_mode:
+			_refresh_in -= delta
+			if _refresh_in <= 0.0:  # the pin card's needs move on too
+				_refresh_in = 1.0
+				_fill_card()
 		return
 	map.position = -sky.global_position  # the map is laid out in screen px; keep its origin on the screen's
 	if not _anim.is_empty():
 		_step_claim(delta)
 	elif not _switch.is_empty():
 		_step_switch(delta)
+	elif _shown and not card.visible and _queued() >= 0:  # claims made outside the tree play now, one by one
+		var q: Dictionary = queue.pop_at(_queued())
+		var next := _queued()
+		_play(q["id"], q["before"], queue[next]["before"] if next >= 0 else sim.tree)
 	else:
 		_refresh_in -= delta
 		if _refresh_in <= 0.0:  # quests move on while the tree is open
 			_refresh_in = 1.0
 			refresh()
+
+## Index in `queue` of the first claim waiting in the shown chapter, or -1.
+func _queued() -> int:
+	for i in queue.size():
+		if ParkTree.node(queue[i]["id"])["chapter"] == chapter:
+			return i
+	return -1
 
 # --- building a chapter ---
 
@@ -246,10 +309,12 @@ func _tabs() -> void:
 	else:
 		scroll.set_tabs(chs.map(chapter_title), chs.map(sim.tree.finished), chs.find(to))
 
-## Every dot, line and knot from the tree's current state.
+## Every dot, line and knot from the tree's current state (or as it was before a queued claim that still has to play).
 func refresh() -> void:
 	var t := sim.tree
 	t.cash = sim.money
+	if _queued() >= 0:
+		t = queue[_queued()]["before"]
 	_hub.points = t.points
 	for id: String in _dots:
 		_dots[id].show_as(t.state_of(id), t.needs_done(id))
@@ -266,18 +331,29 @@ func refresh() -> void:
 
 # --- claim and chapter switch motion ---
 
+## Claim `id`. In the tree its motion plays now; from a pin card it waits in `queue` for the tree's next open.
 func claim(id: String) -> void:
-	var before := {}
-	for n: String in _dots:
-		before[n] = sim.tree.state_of(n)
+	var before := ParkTree.of(sim.tree.state())
+	before.cash = sim.money
 	if not sim.tree.claim(id, sim):
 		return
 	_close_card()
-	_anim = {"id": id, "t": 0.0, "before": before, "locks": {}}
+	if is_open():
+		_play(id, before, sim.tree)
+	else:
+		queue.append({"id": id, "before": before})
+	changed.emit()
+
+## The claim motion for `id`, from the tree as it was `before` to `after`.
+func _play(id: String, before: ParkTree, after: ParkTree) -> void:
+	var states := {}
+	for n: String in _dots:
+		states[n] = before.state_of(n)
+	_anim = {"id": id, "t": 0.0, "before": states, "after": after, "locks": {}}
 	var dot: Dot = _dots[id]
-	dot.show_as("claimed", sim.tree.needs_done(id))
+	dot.show_as("claimed", after.needs_done(id))
 	Motion.bounce(dot, TreeMotion.CLAIM_POP)
-	_hub.points = sim.tree.points
+	_hub.points = after.points
 	if ParkTree.node(id)["gets"].any(func(g: Dictionary) -> bool: return g["type"] == "points"):
 		var star := Glyph.new()
 		star.position = _pos[id]
@@ -285,14 +361,13 @@ func claim(id: String) -> void:
 		Motion.fly_to(star, Vector2.ZERO, func() -> void:
 			Motion.vanish(star)
 			Motion.bounce(_hub))
-	changed.emit()
 
 func _step_claim(delta: float) -> void:
 	var a := _anim
 	a["t"] += delta
 	var t: float = a["t"]
 	var id: String = a["id"]
-	var tree := sim.tree
+	var tree: ParkTree = a["after"]
 	for key: Array in _lines:
 		var to: String = key[1]
 		var child := to.trim_prefix("knot:")
@@ -395,24 +470,39 @@ func _on_sky_click(at: Vector2) -> void:
 func open_card(id: String) -> void:
 	card_id = id
 	_confirm_drop = false
+	pin_mode = false
 	var right := map.map_to_screen(_pos[id]).x > sky.global_position.x + sky.size.x / 2.0
-	var r: Rect2 = InsetPanel.place(right, Rect2(Vector2.ZERO, sky.size).grow(-16.0))["rect"]
-	card.position = r.position
-	card.custom_minimum_size = r.size
-	card.size = r.size
+	_place_card(card_rect(right))
 	map.center_on(_pos[id] - Vector2((1.0 if right else -1.0) * sky.size.x / 4.0 / map.zoom, 0.0))
 	card.visible = true
 	_fill_card()
 	_tabs()
 	Motion.pop(card)
 
+## The card's place in the open tree, in screen px: the half of the sky away from its node (`right`: node right).
+func card_rect(right: bool) -> Rect2:
+	var sheet := scroll._sheet()
+	var home := (scroll.size - sheet) / 2.0 + Vector2(0.0, ScrollReveal.MARGIN)  # the sky's corner, open
+	var area := Vector2(sheet.x, sheet.y - 2.0 * ScrollReveal.MARGIN)  # the sky's size (sky.size is 0 until a first open)
+	var r: Rect2 = InsetPanel.place(right, Rect2(Vector2.ZERO, area).grow(-16.0))["rect"]
+	return Rect2(home + r.position, r.size)
+
+func _place_card(r: Rect2) -> void:
+	card.position = r.position
+	card.custom_minimum_size = r.size
+	card.size = r.size
+
 func _close_card() -> void:
+	_hero = {}
+	pin_mode = false
 	if card.visible:
 		card.visible = false
 		card_id = ""
 		_tabs()
 
 func _fill_card() -> void:
+	if card_id == "":  # closed before a deferred refill
+		return
 	for n in card.get_children():
 		n.free()
 	var info := card_info(sim.tree, card_id, sim.money)
@@ -477,6 +567,12 @@ func _fill_card() -> void:
 			_close_card()
 			show_chapter(default_chapter(sim.tree)), Palette.CORAL))
 		return
+	if card_id == "start_open" and not sim.open:  # the goal card's old Open button
+		var go := _button("Open the gate", func() -> void:
+			sim.open_park()
+			_fill_card.call_deferred(), Palette.MOSS)
+		go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+		col.add_child(go)
 	col.add_child(buttons)
 	if st != "claimed" and st != "hidden":
 		var b := _button("Claim", claim.bind(card_id), Palette.BUTTER)
@@ -484,11 +580,25 @@ func _fill_card() -> void:
 		if st == "locked":
 			b.text = "Locked"
 		buttons.add_child(b)
+		var pinned := card_id in sim.tree.pins
+		if pinned or sim.tree.pins.size() < ParkTree.MAX_PINS:
+			buttons.add_child(_button("Unpin" if pinned else "Pin", func() -> void:
+				if pinned:
+					sim.tree.unpin(card_id)
+				else:
+					sim.tree.pin(card_id)
+				changed.emit()
+				_fill_card.call_deferred()))
 	if info["drop"]:
 		buttons.add_child(_button("Drop theme", func() -> void:
 			_confirm_drop = true
 			_fill_card()))
 	buttons.add_child(_button("Close", _close_card))
+	if pin_mode:  # last, at the right edge: it goes away on click and nothing before it moves
+		var gap := Control.new()
+		gap.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buttons.add_child(gap)
+		buttons.add_child(_button("Open in tree", open_in_tree))
 
 func _text(s: String, size: int, bold := false, alpha := 1.0) -> Label:
 	var l := Label.new()
@@ -519,6 +629,14 @@ func _button(text: String, on_press: Callable, c := Palette.CREAM) -> Button:
 	return b
 
 # --- pure ---
+
+## The hero card's x while the rollers part (`edges`: ScrollReveal.inner_edges()): it waits at `from` until the roller
+## on its side reaches it, rides that roller's inner edge, and stops at `to` (going left: its left side on the left
+## roller; going right: its right side on the right roller).
+static func hero_x(from: float, to: float, w: float, edges: Vector2) -> float:
+	if to <= from:
+		return clampf(edges.x, to, from)
+	return clampf(edges.y - w, from, to)
 
 ## The chapter shown when the tree opens: the most recently opened one.
 static func default_chapter(t: ParkTree) -> String:

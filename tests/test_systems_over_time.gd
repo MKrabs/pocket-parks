@@ -22,9 +22,10 @@ func _initialize() -> void:
 	var sim: ParkSim = main.sim
 	var g: Goals = main.goals
 	ok(g.fresh and not main.hud.visit.visible, "a new park hides Visit")
-	main.goal_card.skip_pressed.emit()
-	ok(main.hud.visit.visible, "Visit shows once the goals are skipped")
-	ok(sim.open, "skip opens the park")
+	g.step = Goals.LIST.size()  # as if chapter 1 were claimed
+	sim.open_park()
+	main._goal_changed()
+	ok(main.hud.visit.visible, "Visit shows once the goals are done")
 
 	var seen := 0
 	for day in [1, 2]:

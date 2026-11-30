@@ -26,6 +26,11 @@ and the game shows the latest entry in its "What's new" card.
   Parks saved before the tree start it fresh.
 - Switching chapters in the park tree: the new chapter's lines now draw out from the centre, and each node fades in
   once its line reaches it.
+- **The goal card is now pins:** the first-start goals are the tree's first chapter, "A fresh start". The current
+  goal pins itself under your park name; once it's done the pin glows, and you claim its reward from the pin's card
+  (Open the gate is there too). Pin up to 3 things from any tree card. A pin's card has **Open in tree**: the scroll
+  rolls open and the card rides the roller to its place. What you claim from a pin lights up in the tree the next
+  time you open it. The direction picker and Skip are gone.
 ### Added
 - **The park tree:** click the ✦ next to your park name (or press P). A scroll rolls open onto a night sky full of
   stars: your goals, missions and things to buy, joined into constellations around your park points. Drag and zoom
