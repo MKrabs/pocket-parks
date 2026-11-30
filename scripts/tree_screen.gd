@@ -38,6 +38,7 @@ var queue: Array = []  # claims made outside the tree, still to play: {id, befor
 var _hero := {}  # Open in tree playing: {from, to} card x
 var _shown := false  # the scroll is fully open
 var _card_key: Array = []  # what the card's rows were built from (_fill_card)
+var _back: Control  # Hud.modal's backdrop, up behind the pin card
 
 class SkyArea extends Control:  # the scroll's content: passes clicks, drags and wheels to the map, not the park
 	var screen: TreeScreen
@@ -146,7 +147,8 @@ func _ready() -> void:
 	_float.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_float.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_float.add_child(card)
-	Hud.modal(card, _close_card)
+	_back = Hud.modal(card, _close_card)  # the pin card only: in the tree, a click on another node switches to it
+	card.visibility_changed.connect(func() -> void: _back.visible = card.visible and pin_mode)
 	add_child(_float)
 	map.process_mode = Node.PROCESS_MODE_DISABLED
 
@@ -199,6 +201,7 @@ func open_pin(id: String) -> void:
 func open_in_tree() -> void:
 	var id := card_id
 	pin_mode = false
+	_back.hide()
 	open(ParkTree.node(id)["chapter"], true)
 	var right: bool = _pos[id].x > 0.0
 	_hero = {"from": card.position.x, "to": card_rect(right).position.x}

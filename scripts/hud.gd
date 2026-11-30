@@ -244,10 +244,12 @@ func _ready() -> void:
 	_level_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	lc.add_child(_level_title)
 	lc.add_child(_level_text)
-	lc.add_child(_button("Nice", func() -> void: Motion.vanish(level_card, false).finished.connect(level_card.hide)))
+	var nice := func() -> void: Motion.vanish(level_card, false).finished.connect(level_card.hide)
+	lc.add_child(_button("Nice", nice))
 	level_card.add_child(lc)
 	add_child(level_card)
 	level_card.hide()
+	modal(level_card, nice)
 	level = ParkLevel.of(sim.xp)
 
 	var nbox := BuildBar.box(Palette.CREAM, 20)

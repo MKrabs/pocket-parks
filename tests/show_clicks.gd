@@ -1,6 +1,7 @@
 extends SceneTree
-# Showcase: clicking outside a card closes it, and that click doesn't touch the park. Opens on a snack stand's card:
-# click the map to close it (nothing under it lifts or opens), then try the park name and a pin under it.
+# Showcase: clicking outside a popup closes it, and that click doesn't touch the park. Opens on the first goal's pin
+# card: click the map to close it (nothing under it lifts or opens). Then click a building: its card isn't modal, so a
+# click on another building switches to it. The park name and the level-up card are modal like the pin card.
 # ./gd demo res://tests/show_clicks.gd
 
 var main: Node2D
@@ -17,5 +18,5 @@ func _process(_delta: float) -> bool:
 		return false
 	_done = true
 	main.hud.speed = 0
-	main.card.show_building(main.SEED[2][1])
+	main.tree_screen.open_pin("start_gate")
 	return false
