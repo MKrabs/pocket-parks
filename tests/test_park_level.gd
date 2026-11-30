@@ -25,23 +25,21 @@ func _init() -> void:
 	for lv in range(1, 11):
 		ok(ParkLevel.cap("sheds", lv) == sheds[lv - 1], "sheds at level %d" % lv)
 	ok(ParkLevel.cap("specialties", 5) == 1 and ParkLevel.cap("specialties", 6) == 2, "second specialty at 6")
-	ok(ParkLevel.needed("building_level", 3) == 4 and ParkLevel.needed("sheds", 5) == -1, "needed level")
-	ok(ParkLevel.describe(4) == ["Buildings up to Lv 3", "Buy up to 2 land plots", "Bigger buildings: the 2×2 size",
-		"Net habitats", "New animal: Hornbill"] and ParkLevel.describe(9).is_empty(), "card lines")
 
-	# upgrades refused beyond the park's max building level
+	# upgrades refused beyond the park tree's building level
 	var m := ParkMap.new()
+	m.tree = ParkTree.new()
 	m.money = 1 << 20
 	m.place("zoo_gate", Vector2i(0, 7))
 	for x in range(1, 14):
 		m.place("path", Vector2i(x, 7))
 	var pond := Vector2i(9, 5)
 	m.place("pond", pond)
-	ok(not m.upgrade(pond) and m.upgrade_needs(pond) == 2, "Lv 2 waits for park level 2")
-	m.xp = 30
-	ok(m.upgrade(pond) and not m.upgrade(pond) and m.upgrade_needs(pond) == 4, "Lv 3 waits for park level 4")
-	m.xp = ParkLevel.THRESHOLDS[3]
-	ok(m.upgrade(pond) and m.level(pond) == 3, "park level 4 allows Lv 3")
+	ok(not m.upgrade(pond) and m.upgrade_needs(pond) == 1, "Lv 2 waits for the tree")
+	m.tree.claimed.append("park_lv2")
+	ok(m.upgrade(pond) and not m.upgrade(pond) and m.upgrade_needs(pond) == 1, "Lv 3 waits for the tree")
+	m.tree.claimed.append("park_lv3")
+	ok(m.upgrade(pond) and m.level(pond) == 3, "the tree's building level 3 allows Lv 3")
 
 	# XP accrues as guests are served, and is carried by the sim from the map
 	m.place("snack_stand", Vector2i(6, 8))

@@ -411,6 +411,11 @@ func cap(key: String) -> int:
 				v = maxi(v, g["n"])
 	return v
 
+## A claimed node gets `type` (build, animal) with `id` among its ids.
+func gives(type: String, id: String) -> bool:
+	return claimed.any(func(n: String) -> bool:
+		return node(n)["gets"].any(func(g: Dictionary) -> bool: return g["type"] == type and id in g["ids"]))
+
 ## Park level `lv` reached: 1 ✦ for each level above 1 not noted before.
 func note_level(lv: int) -> void:
 	if lv > level:
@@ -499,6 +504,21 @@ func state() -> Dictionary:
 	return {"points": points, "level": level, "chapters": opened.duplicate(), "dropped": dropped.duplicate(),
 		"claimed": claimed.duplicate(), "paid": paid.keys(), "quests": quests.keys(), "facts": facts.duplicate(),
 		"caught": caught, "got_away": got_away, "got_away_pending": got_away_pending}
+
+## A tree for a park saved before the tree (0.5.0) at park level `lv`: the Your-park buy nodes its level already
+## gave are claimed for free (and paid), and that level's ✦ are not given again.
+static func migrated(lv: int) -> ParkTree:
+	var p := ParkTree.new()
+	p.level = lv
+	for id: String in DATA["park"]:
+		var gets: Array = node(id)["gets"]
+		if node(id)["kind"] == "buy" and not gets.is_empty() and gets.all(func(g: Dictionary) -> bool:
+				return g["type"] == "cap" and g["n"] <= ParkLevel.cap(g["key"], lv)):
+			p.claimed.append(id)
+			p.paid[id] = true
+	if not p.claimed.is_empty():
+		p.opened.append("park")
+	return p
 
 ## A tree from state(); unknown chapters and nodes are dropped, so an older or newer save still loads.
 static func of(d: Dictionary) -> ParkTree:

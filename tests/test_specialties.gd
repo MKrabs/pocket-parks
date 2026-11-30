@@ -7,11 +7,12 @@ func ok(cond: bool, msg: String) -> void:
 func done() -> void:
 	quit(1 if failed else 0)
 
-## Gate at (0,7), path along y=7, one builder shed per entry in `specs` (its specialties), park level `lv`.
-func sim_with(specs: Array, lv := 7) -> ParkSim:
+## Gate at (0,7), path along y=7, one builder shed per entry in `specs` (its specialties), the whole park tree.
+func sim_with(specs: Array) -> ParkSim:
 	var m := ParkMap.new()
 	m.money = 1 << 20
-	m.xp = ParkLevel.THRESHOLDS[lv - 1]
+	m.tree = ParkTree.new()
+	m.tree.claimed.assign(ParkTree.nodes().keys())
 	m.place("zoo_gate", Vector2i(0, 7))
 	for x in range(1, 14):
 		m.place("path", Vector2i(x, 7))
@@ -67,16 +68,18 @@ func _init() -> void:
 	sim.step()
 	ok(sim.job_at(Vector2i(5, 8))["builder"] == sim.builder_of(Vector2i(2, 8))["name"], "the carpenter gets the stand")
 
-	# slots: one below park level 6, two from 6; locked ones never show
+	# slots: none before the tree's Specialties node, one with it, two with the 2nd specialty; locked ones never show
 	var m := ParkMap.new()
-	m.xp = ParkLevel.THRESHOLDS[4]  # level 5
+	m.tree = ParkTree.new()
 	var shed := Vector2i(1, 1)
 	m.place("builder_shed", shed)
+	ok(m.spec_choices(shed).is_empty() and not m.toggle_specialty(shed, "water"), "no specialties before the tree gives one")
+	m.tree.claimed.append("park_spec")
 	ok(m.spec_choices(shed).size() == 5, "all five to choose from")
 	ok(m.toggle_specialty(shed, "water") and m.spec_choices(shed) == ["water"], "one picked: only it shows")
-	ok(not m.toggle_specialty(shed, "heavy") and m.specs(shed) == ["water"], "no second slot below level 6")
-	m.xp = ParkLevel.THRESHOLDS[5]  # level 6
-	ok(m.spec_choices(shed).size() == 5, "level 6: a second slot opens")
+	ok(not m.toggle_specialty(shed, "heavy") and m.specs(shed) == ["water"], "no second slot yet")
+	m.tree.claimed.append("park_spec2")
+	ok(m.spec_choices(shed).size() == 5, "2nd specialty: a second slot opens")
 	ok(m.toggle_specialty(shed, "heavy") and m.specs(shed) == ["water", "heavy"], "second specialty picked")
 	ok(not m.toggle_specialty(shed, "aviary") and m.spec_choices(shed) == ["water", "heavy"], "no third")
 	ok(m.toggle_specialty(shed, "water") and m.specs(shed) == ["heavy"], "picking again drops it")

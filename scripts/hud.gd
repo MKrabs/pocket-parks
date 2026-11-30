@@ -429,7 +429,7 @@ func _level_up(lv: int) -> void:
 	Motion.bounce(_badge)
 	_level_title.text = "Level up!"
 	var lines := ["Park level %d" % lv]
-	lines.append_array(ParkLevel.describe(lv))
+	lines.append("+1 park point: spend it in the park tree (P)")
 	_level_text.text = "\n".join(lines)
 	level_card.modulate.a = 1.0
 	level_card.show()
