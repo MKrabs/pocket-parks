@@ -8,7 +8,7 @@ BUNDLES.md → Now (one bundle at a time; no file = no bundle filter, no Now bun
 BUNDLES.md sections: ## Now / ## Next / ## Later / ## Inbox / ## Shipped, each a list of "- key — text" lines.
 Backpressure: claim refuses when `doing` >= WIP_LIMIT or `review` >= REVIEW_LIMIT.
 """
-import fcntl, os, shutil, subprocess, sys, time
+import fcntl, os, re, shutil, subprocess, sys, textwrap, time
 from datetime import datetime
 from pathlib import Path
 
@@ -117,32 +117,37 @@ def board():
     ts, b = all_tickets(), bundles()
     width = shutil.get_terminal_size((120, 40)).columns
     cut = lambda s: print(s[:width])
+    wrap = lambda s, ind="       ": print(textwrap.fill(s, width, subsequent_indent=ind))
+    short = lambda line: re.split(r"[.:(]", line.partition(" — ")[2] or line)[0].strip()  # "Park life: ..." -> "Park life"
     k = active(b)
     if b:
         if k:
             title, _, when = b["now"][0].partition(" Done when: ")
             done, n, bar, rev = progress(ts, k)
-            cut(f"▶ NOW  {title}   {bar} {done}/{n}" + (f"  review: {rev}" if rev else ""))
+            wrap(f"▶ NOW  {short(title)}")
+            cut(f"       {bar} {done}/{n} done" + (f", {rev} to review" if rev else ""))
             if when:
-                cut(f"       done when: {when}")
+                wrap(f"       done when: {when}")
         else:
             cut("▶ NOW  (no bundle: nothing gets built until one moves into Now)")
         print()
     shown = [(m, x) for m, x in ts.values() if in_bundle(m, b) and (k or not b)]
     wide = width >= 90  # area column only when there is room (the wall's left pane is narrow)
-    if shown:
-        print(f"{'ID':<7}{'STATUS':<9}{'':<7}" + (f"{'AREA':<12}" if wide else "") + f"{'FOR':<7}TITLE")
+    if shown and wide:
+        print(f"{'ID':<7}{'STATUS':<9}{'':<7}{'AREA':<12}{'FOR':<7}TITLE")
     for m, _ in sorted(shown, key=lambda t: (ORDER.index(t[0]["status"]), not is_ready(t[0], ts, b), t[0]["id"])):
-        flag = "READY" if is_ready(m, ts, b) else "HUMAN" if m.get("human") == "true" and m["status"] == "todo" else ""
-        cut(f"{m['id']:<7}{m['status']:<9}{flag:<7}" + (f"{m.get('area', ''):<12}" if wide else "")
-            + f"{ago(m.get('since')):<7}{m['title']}")
+        flag = "READY" if is_ready(m, ts, b) else "YOU" if m.get("human") == "true" and m["status"] == "todo" else ""
+        if wide:
+            cut(f"{m['id']:<7}{m['status']:<9}{flag:<7}{m.get('area', ''):<12}{ago(m.get('since')):<7}{m['title']}")
+        else:  # narrow (the wall): id, state, then the title wrapped under it
+            cut(f"{m['id']:<7}{flag or m['status']} {ago(m.get('since'))}")
+            wrap("       " + m["title"])
     if not b:
         return
     print()
     for sec in ("next", "later"):
         for line in b.get(sec, []):
-            n = progress(ts, key(line))[1]
-            cut(f"  {sec.upper():<6}{line.partition(' Done when: ')[0]}" + (f"  ({n} tickets)" if n else ""))
+            cut(f"  {sec.upper():<6}{short(line)}")
     if b.get("inbox"):
         cut(f"  INBOX {len(b['inbox'])} to sort")
     keys = {key(line) for sec in ("now", "next", "later") for line in b.get(sec, [])}
@@ -150,7 +155,8 @@ def board():
     if loose:
         cut(f"  LOOSE {' '.join(loose)}  (open, in no bundle)")
     if b.get("shipped"):
-        cut(f"\n  SHIPPED  " + " · ".join(line.split(" (")[0].partition(" — ")[2] or line for line in b["shipped"][:4]))
+        print()
+        wrap("  SHIPPED  " + " · ".join(short(line) for line in b["shipped"][:4]), "  ")
 
 
 @locked
