@@ -489,12 +489,11 @@ func _builder_line() -> String:
 		hint = "\nPick a second specialty below"
 	return "Builder shed · home of %s\n%s is %s%s" % [b["name"], b["name"], doing, hint]
 
-## "Water Lv 2 · ×2 · 14/30 XP" (or "max"): level, build speed on its buildings, XP to the next level for the builder at `shed`.
+## "Water Lv 2 ×2": level and build speed on its buildings for the builder at `shed` (the XP bar under the button shows progress).
 static func spec_line(m: ParkMap, shed: Vector2i, s: String) -> String:
 	var xp: int = m.spec_xp.get(shed, {}).get(s, 0)
 	var lv := Specialties.level(xp)
-	var next := "max" if lv >= Specialties.LEVEL_XP.size() else "%d/%d XP" % [xp, Specialties.LEVEL_XP[lv]]
-	return "%s Lv %d · ×%s · %s" % [Specialties.ALL[s]["name"], lv, str(Specialties.LEVEL_SPEED[lv - 1]).trim_suffix(".0"), next]
+	return "%s Lv %d ×%s" % [Specialties.ALL[s]["name"], lv, str(Specialties.LEVEL_SPEED[lv - 1]).trim_suffix(".0")]
 
 ## The building's state in words: wrecked (with the reopen countdown), littered, robbed, spied, or open.
 func _status() -> String:
