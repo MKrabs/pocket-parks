@@ -276,8 +276,10 @@ static func nodes() -> Dictionary:
 			# Same depth everywhere: gate -> first attraction -> 2-✦ main-line node -> Branch out (4 ✦ in).
 			var after: String = {"zoo": "zoo_wall", "festival": "festival_lawn", "cinema": "cinema_lobby",
 				"amusement": "amusement_wheel", "conference": "conference_expo"}[t]
-			_add(t, t + "_branch", {"parents": [after], "icon": "hammer", "badge": "ribbon",
-				"quests": [{"text": "3 different attractions", "kind": "types", "n": 3, "ids": ids}], "gets": [{"type": "theme_pick"}]})
+			# A theme with fewer than 3 kinds of attraction (cinema: 2) counts any 3 of them, repeats allowed.
+			var q: Dictionary = {"text": "3 different attractions", "kind": "types", "n": 3, "ids": ids} if ids.size() >= 3 \
+				else {"text": "3 attractions", "kind": "count", "n": 3, "ids": ids}
+			_add(t, t + "_branch", {"parents": [after], "icon": "hammer", "badge": "ribbon", "quests": [q], "gets": [{"type": "theme_pick"}]})
 	return _nodes
 
 static func _add(ch: String, id: String, d: Dictionary) -> void:
