@@ -3,7 +3,8 @@ extends SceneTree
 # claimed, one claimable, the rest open, locked or hidden. Click a node for its card; Claim plays the motion; the ribbons
 # switch chapters (the onion).
 # ./gd demo res://tests/show_tree.gd
-# Stills: ./gd shot shots/TREE2.png 2 res://tests/show_tree.gd   CARD=<node id> opens its card, CH=<chapter> shows it.
+# Stills: ./gd shot shots/TREE2.png 2 res://tests/show_tree.gd   CARD=<node id> opens its card, CH=<chapter> shows it,
+# CLAIM=<node id> claims it at once (CH=park CLAIM=park_lv3 at 1 s: the fuse burning to the 3rd shed's lock).
 
 func _initialize() -> void:
 	RenderingServer.set_default_clear_color(Palette.CREAM)
@@ -25,4 +26,6 @@ func _initialize() -> void:
 		screen.scroll.step(5.0)
 		var id := OS.get_environment("CARD")
 		if id != "":
-			screen.open_card(id)).call_deferred()
+			screen.open_card(id)
+		if OS.get_environment("CLAIM") != "":
+			screen.claim(OS.get_environment("CLAIM"))).call_deferred()

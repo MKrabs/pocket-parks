@@ -270,13 +270,13 @@ func claim(id: String) -> void:
 	var dot: Dot = _dots[id]
 	dot.show_as("claimed", sim.tree.needs_done(id))
 	Motion.bounce(dot, TreeMotion.CLAIM_POP)
+	_hub.points = sim.tree.points
 	if ParkTree.node(id)["gets"].any(func(g: Dictionary) -> bool: return g["type"] == "points"):
 		var star := Glyph.new()
 		star.position = _pos[id]
 		_layer.add_child(star)
 		Motion.fly_to(star, Vector2.ZERO, func() -> void:
 			Motion.vanish(star)
-			_hub.points = sim.tree.points
 			Motion.bounce(_hub))
 	changed.emit()
 

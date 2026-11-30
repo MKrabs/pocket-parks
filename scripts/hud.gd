@@ -476,9 +476,9 @@ func _draw_tree_chip() -> void:
 	var s := tree_chip.size
 	var c := Palette.BUTTER if tree_count > 0 else Palette.shade(Palette.CREAM, 0.06)
 	tree_chip.draw_colored_polygon(Squircle.points(s * 0.5, s * 0.5, 4.0, 32), c)
-	TreeNodeView.draw_icon(tree_chip, "point", Vector2(16 if tree_count > 0 else s.x * 0.5, s.y * 0.5), 8.0, Palette.INK)
+	TreeNodeView.draw_icon(tree_chip, "point", Vector2(17 if tree_count > 0 else s.x * 0.5, s.y * 0.5), 10.5, Palette.INK)
 	if tree_count > 0:
-		tree_chip.draw_string(Palette.FONT_BOLD, Vector2(28, s.y * 0.5 + 6), str(tree_count), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
+		tree_chip.draw_string(Palette.FONT_BOLD, Vector2(31, s.y * 0.5 + 6), str(tree_count), HORIZONTAL_ALIGNMENT_LEFT, -1, 16, Palette.INK)
 
 func _draw_badge() -> void:
 	var c := _badge.size * 0.5
