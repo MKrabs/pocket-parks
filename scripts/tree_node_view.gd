@@ -50,7 +50,7 @@ static func _blob(at: Vector2, half: Vector2, angle: float, n := 4.0) -> PackedV
 	return Transform2D(angle, at) * Squircle.points(Vector2.ZERO, half, n, 24)
 
 static func draw_node(ci: CanvasItem, at: Vector2, kind: String, state: String, icon: String, badge: String,
-		done: int, total: int, t: float) -> void:
+		done: int, total: int, t: float, lock := true) -> void:
 	if state == "hidden":  # a faint small icon, like a star not yet joined
 		ci.draw_circle(at, R * 0.55, Color(Palette.STAR, 0.05), true, -1.0, true)
 		draw_icon(ci, icon, at, R * 0.32, Color(Palette.STAR, 0.4))
@@ -63,7 +63,8 @@ static func draw_node(ci: CanvasItem, at: Vector2, kind: String, state: String, 
 			ci.draw_polyline(_closed(shape), Color(Palette.STAR_LINE, 0.55), 1.5, true)
 			draw_icon(ci, icon, at, r * 0.56, Color(Palette.STAR_LINE, 0.8))
 			_badge(ci, at, kind, badge, Palette.NIGHT.lightened(0.12), Color(Palette.STAR_LINE, 0.9))
-			_lock(ci, at + Vector2(0, rim(kind, PI / 2)))
+			if lock:
+				draw_lock(ci, at + Vector2(0, rim(kind, PI / 2)))
 		"open":
 			ci.draw_polyline(_closed(_shape(kind, at, r + 3)), Color(Palette.STAR, 0.12), 5.0, true)  # soft glow
 			ci.draw_colored_polygon(shape, Palette.DEEP_NIGHT)
@@ -141,11 +142,12 @@ static func _badge(ci: CanvasItem, at: Vector2, kind: String, badge: String, fil
 			var w := Palette.FONT_BOLD.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 			ci.draw_string(Palette.FONT_BOLD, c + Vector2(-w / 2, 4.5), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ink)
 
-static func _lock(ci: CanvasItem, c: Vector2) -> void:
-	ci.draw_circle(c, 10.0, Palette.DEEP_NIGHT, true, -1.0, true)
-	ci.draw_circle(c, 10.0, Color(Palette.STAR_LINE, 0.7), false, 1.5, true)
-	ci.draw_arc(c + Vector2(0, -1.5), 3.2, PI, TAU, 10, Palette.STONE, 1.8, true)  # shackle
-	ci.draw_colored_polygon(Squircle.points(c + Vector2(0, 2.2), Vector2(4.8, 3.6), 4.0, 16), Palette.STONE)
+## The lock badge; `lift` px raises the shackle off the body (TreeMotion's lock break), `a` fades it all.
+static func draw_lock(ci: CanvasItem, c: Vector2, lift := 0.0, a := 1.0) -> void:
+	ci.draw_circle(c, 10.0, Color(Palette.DEEP_NIGHT, a), true, -1.0, true)
+	ci.draw_circle(c, 10.0, Color(Palette.STAR_LINE, 0.7 * a), false, 1.5, true)
+	ci.draw_arc(c + Vector2(0, -1.5 - lift), 3.2, PI, TAU, 10, Color(Palette.STONE, a), 1.8, true)  # shackle
+	ci.draw_colored_polygon(Squircle.points(c + Vector2(0, 2.2), Vector2(4.8, 3.6), 4.0, 16), Color(Palette.STONE, a))
 
 ## Lit: a solid warm line. Unlit: a dotted fuse cord.
 static func draw_edge(ci: CanvasItem, a: Vector2, b: Vector2, lit: bool) -> void:

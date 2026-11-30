@@ -71,10 +71,10 @@ static func squish(node: CanvasItem) -> Tween:
 	t.tween_property(node, "scale", s, SQUISH_TIME * 0.4).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return t
 
-static func bounce(node: CanvasItem) -> Tween:
+static func bounce(node: CanvasItem, by := BOUNCE) -> Tween:
 	var s: Vector2 = node.scale
 	var t := node.create_tween().set_trans(Tween.TRANS_SINE)
-	t.tween_property(node, "scale", s * BOUNCE, BOUNCE_TIME * 0.35).set_ease(Tween.EASE_OUT)
+	t.tween_property(node, "scale", s * by, BOUNCE_TIME * 0.35).set_ease(Tween.EASE_OUT)
 	t.tween_property(node, "scale", s, BOUNCE_TIME * 0.65).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 	return t
 
