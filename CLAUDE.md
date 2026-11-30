@@ -18,7 +18,8 @@ Parked stays parked.
 ## How work flows
 - **Bundles** (`tickets/BUNDLES.md`: Now / Next / Later / Inbox / Shipped). One bundle at a time: a goal the owner can
   play, a "done when" line, 3–6 tickets (`parent: <bundle key>`) and a human GATE ticket that depends on all of them.
-  The factory only claims tickets of the Now bundle. Owner ideas and spec changes that come up mid-bundle go to the
+  The factory only claims tickets of the Now bundle. A GATE ticket carries a `## Checklist`: one `- [ ]` line per thing
+  the owner should see while playing, grouped by the ticket it checks, plus what is known-broken and out of scope. Owner ideas and spec changes that come up mid-bundle go to the
   Inbox, not into tickets (small fixes on a ticket in review are still rejects). When the gate is played:
   `./tix close` ships the bundle (open tickets → Inbox, first Next → Now); then Claude sorts the Inbox into bundles,
   writes the next bundle's tickets and shows the owner the plan. Ticket the Next bundle only when it becomes Now.

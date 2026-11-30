@@ -6,10 +6,9 @@ straight into tickets; Claude sorts the Inbox into bundles when one closes. `./t
 bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 
 ## Now
-- fixes — Playtest fixes from GATE7. Done when: the owner replays chapter 1 into the tree with no crash, no dead click and none of GATE7's glitches.
+- ch1 — Chapter 1 for strangers. Done when: a new player finishes chapter 1 and picks a first theme without help, and can't get stuck (✦ dead end, money below zero, missions that can't be done alone). From GATE7 → Clarity, plus bugs 4, 5, 12.
 
 ## Next
-- ch1 — Chapter 1 for strangers. Done when: a new player finishes chapter 1 and picks a first theme without help, and can't get stuck (✦ dead end, money below zero, missions that can't be done alone). From GATE7 → Clarity, plus bugs 4, 5, 12.
 - tree — The tree feels finished. Done when: claims, chapter ends, cards and ribbons feel right to the owner. From GATE7 → Tree feel, plus TREE19, TREE21.
 
 ## Later
@@ -21,8 +20,11 @@ bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 ## Inbox
 - Owner question for ch1: do missions count only what's built after the quest appears? (GATE7 bug 4)
 - Owner question for ch1: should Visit a park be doable alone (a bot park), or leave chapter 1? (GATE7 bug 5)
+- Bug (GATE8): 6 tree missions can never complete. Only 'Open the park tree' and the mood mission are recorded; nothing in the game calls tree.note() for hired, strolls, guests_day, fines, visited, sent (since TREE7; tests call note() by hand). Covers 'Hire a guard' and GATE7 bug 5. For ch1.
+- Balance (GATE8): queuing as many upgrades as possible feels overpowered. Same root as GATE7 'too much money mid-game'. Owner to decide the fix.
 
 ## Shipped
+- fixes — Playtest fixes from GATE7 (2026-11-30, 5 tickets)
 - 0.8 — The park tree (TREE1–20) (2026-11-30)
 - 0.7 — First start: run-down park, caretaker, systems over time (2026-11-27)
 - 0.3–0.6 — Charm, shapes, habitats and animals, progression, more themes (released as 0.5.0)
