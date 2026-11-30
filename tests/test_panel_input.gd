@@ -62,7 +62,63 @@ func _initialize() -> void:
 	ok(cam.zoom == z, "wheel over the card leaves the zoom alone")
 	var off := Vector2(panel.position.x / 2.0, panel.get_center().y)
 	await at(off)
-	ok(root.gui_get_hovered_control() == null, "nothing hovered off the card")
+	var back := root.gui_get_hovered_control()
+	ok(back != null and back.has_meta("backdrop"), "off the card, the card's backdrop is hovered")
+	ok(main.grid.hovered == GridView.NONE and main.zoo.lifted == GridView.NONE, "no world hover around an open card")
 	await wheel(off)
 	ok(cam.zoom != z, "wheel on the map still zooms")
+
+	# click outside: the card closes, and the click doesn't reach the map
+	var spy := Spy.new()
+	root.add_child(spy)
+	await click(off)
+	ok(not card.is_open() and not back.visible, "a click outside closes the card")
+	ok(spy.presses == 0, "and doesn't reach the map (no unhandled press)")
+	await click(off)
+	ok(spy.presses == 1, "with no card open, the next click does")
+
+	# the same rule on the park-name card and the pin card
+	main.open_identity()
+	await click(off)
+	ok(not main.identity.is_open(), "a click outside closes the park-name card")
+	var screen: TreeScreen = main.tree_screen
+	screen.open_pin("start_gate")
+	for i in 20:
+		await process_frame
+	await click(Vector2(20, 700))
+	ok(not screen.card.visible, "a click outside closes the pin card")
+
+	# dead clicks: the pin card refreshed every second rebuilt its buttons, so a press, then a refresh, then the
+	# release landed on a freed button. Unchanged, it keeps them.
+	screen.open_pin("start_gate")
+	var before := screen.card.find_children("*", "Button", true, false)
+	screen._refresh_in = 0.0
+	await process_frame
+	await process_frame
+	var kept := before.all(func(b: Variant) -> bool: return is_instance_valid(b) and b.is_inside_tree())
+	ok(kept, "a refresh keeps the card's buttons")
+	if not kept:
+		done()
+		return
+	main.sim.tree.unpin("start_gate")
+	screen._fill_card()
+	ok(not before[0].is_inside_tree(), "a real change rebuilds them")
 	done()
+
+class Spy extends Node:  # counts the left presses nothing in the GUI took
+	var presses := 0
+	func _unhandled_input(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			presses += 1
+
+func click(p: Vector2) -> void:
+	p = win(p)
+	for down in [true, false]:
+		var e := InputEventMouseButton.new()
+		e.button_index = MOUSE_BUTTON_LEFT
+		e.pressed = down
+		e.position = p
+		e.global_position = p
+		root.push_input(e)
+		await process_frame
+	await process_frame

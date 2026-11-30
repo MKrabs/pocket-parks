@@ -144,6 +144,7 @@ func _ready() -> void:
 	_panel.add_child(_scroll)
 	_panel.visible = false
 	add_child(_panel)
+	Hud.modal(_panel, close)
 	_tip.add_theme_stylebox_override("panel", BuildBar.box(Palette.CREAM, 12))
 	(_tip.get_theme_stylebox("panel") as StyleBoxFlat).set_content_margin_all(6)
 	_tip.mouse_filter = Control.MOUSE_FILTER_IGNORE

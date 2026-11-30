@@ -37,6 +37,7 @@ var pin_mode := false  # the card was opened from a pin, over the park, with Ope
 var queue: Array = []  # claims made outside the tree, still to play: {id, before: ParkTree}
 var _hero := {}  # Open in tree playing: {from, to} card x
 var _shown := false  # the scroll is fully open
+var _card_key: Array = []  # what the card's rows were built from (_fill_card)
 
 class SkyArea extends Control:  # the scroll's content: passes clicks, drags and wheels to the map, not the park
 	var screen: TreeScreen
@@ -145,6 +146,7 @@ func _ready() -> void:
 	_float.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	_float.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_float.add_child(card)
+	Hud.modal(card, _close_card)
 	add_child(_float)
 	map.process_mode = Node.PROCESS_MODE_DISABLED
 
@@ -498,15 +500,20 @@ func _close_card() -> void:
 	if card.visible:
 		card.visible = false
 		card_id = ""
+		_card_key = []
 		_tabs()
 
 func _fill_card() -> void:
 	if card_id == "":  # closed before a deferred refill
 		return
+	var info := card_info(sim.tree, card_id, sim.money)
+	var key := [card_id, info, _confirm_drop, pin_mode, sim.open, sim.tree.pins.duplicate()]
+	if key == _card_key:  # unchanged: a rebuild every second swapped the button out under a held click (dead clicks)
+		return
+	_card_key = key
 	for n in card.get_children():  # queue_free: the pressed button may still be emitting
 		card.remove_child(n)
 		n.queue_free()
-	var info := card_info(sim.tree, card_id, sim.money)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)
 	card.add_child(col)
