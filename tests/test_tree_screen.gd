@@ -1,6 +1,6 @@
 extends SceneTree
 # The park tree screen read from ParkTree (TreeScreen's pure helpers and a claim on the real screen), the caps the park
-# now takes from the tree (ParkMap.cap via the sim's tree), level-ups feeding ✦, and old 0.5.0 saves (ParkTree.migrated).
+# now takes from the tree (ParkMap.cap via the sim's tree), level-ups feeding ✦, and the chapter switch's onion.
 var failed := false
 func ok(cond: bool, msg: String) -> void:
 	if not cond:
@@ -62,18 +62,6 @@ func _initialize() -> void:
 		sim.step()
 	ok(restored.points == 2 and restored.level == 3, "levels 2 and 3 gave 2 ✦ (%d)" % restored.points)
 
-	# old saves: the Your-park buy nodes their level gave are claimed for free, and those levels give no ✦ again
-	var old := ParkTree.migrated(4)
-	for id: String in ["park_lv2", "park_lv3", "park_shed2", "park_spec", "park_plot1", "park_plot2", "park_var1", "park_var2"]:
-		ok(id in old.claimed and old.paid.has(id), "level 4 had " + id)
-	ok(not "park_shed3" in old.claimed and not "park_types" in old.claimed, "but not the 3rd shed or missions")
-	ok(old.cap("building_level") == 3 and old.cap("sheds") == 2 and old.cap("plots") == 2 and old.points == 0
-		and "park" in old.opened, "same caps as before, no ✦, Your park open")
-	old.note_level(4)
-	ok(old.points == 0, "the levels it had give nothing again")
-	ok(ParkTree.of(old.state()).state() == old.state(), "it saves")
-	ok(ParkTree.migrated(1).claimed == ["park_spec"], "level 1 had one specialty slot")
-
 	# the screen: a claim plays out and lights the way on
 	var s2 := ParkSim.new(ParkMap.new(), 2)
 	s2.tree.opened.append("park")
@@ -95,5 +83,35 @@ func _initialize() -> void:
 		"the next one shows, locked behind a fuse")
 	screen.back()
 	ok(screen.card_id == "", "Esc closes")
+
+	# chapter switches between chapters of different ring counts: the new one comes in ring by ring from the centre
+	s2.tree.opened.append("zoo")
+	for to: String in ["start", "park", "zoo", "park"]:  # 7 → 6 → 7 → 4 → 7 rings
+		var from := screen.chapter
+		screen.show_chapter(to)
+		var built := false
+		var last := {}
+		var bad := ""
+		while not screen._switch.is_empty():
+			var st: float = screen._switch["t"]
+			screen._step_switch(1.0 / 60.0)
+			if screen.chapter != to:
+				continue
+			var k: float = st + 1.0 / 60.0 - screen._switch.get("half", st + 1.0 / 60.0)
+			for id: String in screen._dots:
+				var a: float = screen._dots[id].modulate.a
+				var d: int = screen._depth[id]
+				if a < last.get(id, 0.0) - 0.001:
+					bad = "%s fades out again after the build" % id
+				if built and not screen._switch.is_empty() and absf(a - TreeMotion.onion_alpha(d - 1, k, true)) > 0.001:
+					bad = "%s (ring %d) alpha %.2f off its ring's time" % [id, d, a]
+				for o: String in screen._dots:
+					if screen._depth[o] > d and screen._dots[o].modulate.a > a + 0.001:
+						bad = "%s (ring %d) ahead of %s (ring %d)" % [o, screen._depth[o], id, d]
+				last[id] = a
+			built = true
+		ok(bad == "", "%s → %s: %s" % [from, to, bad])
+		ok(screen.chapter == to and screen._dots.values().all(func(n: Node) -> bool: return n.modulate.a == 1.0),
+			"%s → %s ends with every node in" % [from, to])
 	screen.free()
 	done()

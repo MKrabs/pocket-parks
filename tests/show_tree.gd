@@ -4,6 +4,7 @@ extends SceneTree
 # switch chapters (the onion).
 # ./gd demo res://tests/show_tree.gd
 # Stills: ./gd shot shots/TREE2.png 2 res://tests/show_tree.gd   CARD=<node id> opens its card, CH=<chapter> shows it,
+# SWITCH=1 switches chapters every 3 s,
 # CLAIM=<node id> claims it at once (CH=park CLAIM=park_lv3 at 1 s: the fuse burning to the 3rd shed's lock).
 
 func _initialize() -> void:
@@ -28,4 +29,15 @@ func _initialize() -> void:
 		if id != "":
 			screen.open_card(id)
 		if OS.get_environment("CLAIM") != "":
-			screen.claim(OS.get_environment("CLAIM"))).call_deferred()
+			screen.claim(OS.get_environment("CLAIM"))
+		if OS.get_environment("SWITCH") != "":
+			_cycle(screen)).call_deferred()
+
+## SWITCH=1: Zoo (4 rings) → Your park (7) → A fresh start (6) → Zoo ..., one switch every 3 s.
+func _cycle(screen: TreeScreen) -> void:
+	var order := ["park", "start", "zoo"]
+	var i := 0
+	while true:
+		await create_timer(3.0).timeout
+		screen.show_chapter(order[i % 3])
+		i += 1

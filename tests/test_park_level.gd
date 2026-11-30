@@ -18,14 +18,6 @@ func _init() -> void:
 		ok(t[i] - t[i - 1] > t[i - 1] - t[i - 2], "steps rise at level %d" % (i + 1))
 	ok(is_equal_approx(ParkLevel.progress(15), 0.5) and ParkLevel.progress(1 << 30) == 1.0, "ring progress")
 
-	# unlock caps
-	ok(ParkLevel.cap("building_level", 1) == 1 and ParkLevel.cap("building_level", 2) == 2
-		and ParkLevel.cap("building_level", 3) == 2 and ParkLevel.cap("building_level", 4) == 3, "building level caps")
-	var sheds := [1, 1, 2, 2, 3, 3, 4, 4, 4, 4]
-	for lv in range(1, 11):
-		ok(ParkLevel.cap("sheds", lv) == sheds[lv - 1], "sheds at level %d" % lv)
-	ok(ParkLevel.cap("specialties", 5) == 1 and ParkLevel.cap("specialties", 6) == 2, "second specialty at 6")
-
 	# upgrades refused beyond the park tree's building level
 	var m := ParkMap.new()
 	m.tree = ParkTree.new()

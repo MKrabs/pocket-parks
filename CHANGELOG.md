@@ -14,7 +14,7 @@ and the game shows the latest entry in its "What's new" card.
   home: "Your thief got away from …'s park!". It counts for your park tree once you close it.
 - Building levels, builder sheds, specialties, land plots, bigger stand sizes, the later habitat fences and most
   animals now open in the park tree instead of with your park level. Each level-up gives a park point to spend there.
-  Existing parks keep everything their level had already opened.
+  Parks saved before the tree start it fresh.
 ### Added
 - **The park tree:** click the ✦ next to your park name (or press P). A scroll rolls open onto a night sky full of
   stars: your goals, missions and things to buy, joined into constellations around your park points. Drag and zoom

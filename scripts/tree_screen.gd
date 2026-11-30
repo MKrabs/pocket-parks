@@ -164,7 +164,9 @@ func show_chapter(ch: String) -> void:
 	if ch == chapter or not _switch.is_empty() or not ch in sim.tree.chapters():
 		return
 	_close_card()
-	_switch = {"t": 0.0, "to": ch}
+	# both halves' lengths fixed now: after _build(to) `chapter` is the new one
+	_switch = {"t": 0.0, "to": ch, "half": TreeMotion.onion_time(TreeLayout.onion(chapter_nodes(chapter), true).size()),
+		"rings": TreeLayout.onion(chapter_nodes(ch), true).size()}
 	_tabs()
 
 func _process(delta: float) -> void:
@@ -329,14 +331,12 @@ func _step_claim(delta: float) -> void:
 
 func _step_switch(delta: float) -> void:
 	_switch["t"] += delta
-	var half := TreeMotion.onion_time(TreeLayout.onion(chapter_nodes(chapter), true).size())
+	var half: float = _switch["half"]
 	var t: float = _switch["t"]
 	if t >= half and chapter != _switch["to"]:
 		_build(_switch["to"])
-		_switch["t"] = half
-		t = half
-	var coming: bool = chapter == _switch["to"] and t >= half
-	var rings: int = TreeLayout.onion(chapter_nodes(chapter), true).size()
+	var coming: bool = chapter == _switch["to"]
+	var rings: int = _switch["rings"] if coming else _depth.values().max()
 	var k := t - half if coming else t
 	for n in _layer.get_children():
 		var id := _owner_of(n)
