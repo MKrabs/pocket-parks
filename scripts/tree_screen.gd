@@ -4,7 +4,7 @@ extends CanvasLayer
 # sky (StarMap); the chapters are ribbons off its left roller. One chapter's nodes (TreeNodeView) sit around the ✦ hub,
 # laid out by TreeLayout. A click on a node opens the half-half card (InsetPanel.place): gets, needs with live
 # progress, Claim, the theme picker on a claimed picker node, Drop on a theme's root. A claim plays TreeMotion's pop →
-# fuse → lock → reveal; a chapter switch plays the onion. The pure helpers at the bottom are what the tests read.
+# fuse → lock → reveal; a chapter switch plays the onion (out ring by ring; in, the lines lead and the nodes follow). The pure helpers at the bottom are what the tests read.
 
 signal changed  # a claim, a pick or a drop: main saves
 signal closed
@@ -67,6 +67,11 @@ class Line extends Node2D:  # mode: "" (not drawn), lit, fuse, burn (spark at k)
 	var b: Vector2
 	var mode := ""
 	var k := 0.0
+	var grow := 1.0:  # a lit line or fuse drawing in from a during a chapter switch
+		set(v):
+			if v != grow:
+				grow = v
+				queue_redraw()
 	func show_as(m: String, at := 0.0) -> void:
 		if m != mode or at != k:
 			mode = m
@@ -74,7 +79,7 @@ class Line extends Node2D:  # mode: "" (not drawn), lit, fuse, burn (spark at k)
 			queue_redraw()
 	func _draw() -> void:
 		match mode:
-			"lit", "fuse": TreeNodeView.draw_edge(self, a, b, mode == "lit")
+			"lit", "fuse": if grow > 0.0: TreeNodeView.draw_edge(self, a, a.lerp(b, grow), mode == "lit")
 			"burn": TreeMotion.draw_burning(self, a, b, k)
 			"reveal": if k > 0.0: TreeNodeView.draw_edge(self, a, a.lerp(b, k), false)
 
@@ -342,9 +347,23 @@ func _step_switch(delta: float) -> void:
 		var id := _owner_of(n)
 		if id == "":
 			continue
-		var order: int = _depth[id] - 1 if coming else rings - _depth[id]
-		n.modulate.a = TreeMotion.onion_alpha(order, k, coming)
-	if coming and k >= TreeMotion.onion_time(rings):
+		if not coming:
+			n.modulate.a = TreeMotion.onion_alpha(rings - _depth[id], k, false)
+			continue
+		# coming in: each line draws from its parent to the child, then the child fades in
+		var p := TreeMotion.line_in(_depth[id] - 1, k)
+		if n is Line:
+			var key: Array = _lines.find_key(n)
+			if String(key[1]).begins_with("knot:"):  # parent → knot: the first half of the ring's time
+				p = minf(p * 2.0, 1.0)
+			elif String(key[0]).begins_with("knot:"):  # knot → child: the second half
+				p = maxf(p * 2.0 - 1.0, 0.0)
+			n.grow = p
+		elif n is Knot:
+			n.modulate.a = 1.0 if p >= 0.5 else 0.0  # the lines into it have arrived
+		else:
+			n.modulate.a = TreeMotion.node_in(_depth[id] - 1, k)
+	if coming and k >= TreeMotion.appear_time(rings):
 		_switch = {}
 		_tabs()
 

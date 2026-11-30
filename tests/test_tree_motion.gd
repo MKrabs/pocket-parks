@@ -29,6 +29,11 @@ func _init() -> void:
 	for i in 3:
 		ok(M.onion_alpha(i, M.onion_time(3), false) == 0.0, "out: all gone at the end")
 		ok(M.onion_alpha(i, M.onion_time(3), true) == 1.0, "in: all back at the end")
+	# In, lines lead: ring 0's lines draw, then ring 0 fades in while ring 1's lines draw on from it.
+	ok(M.line_in(0, 0.0) == 0.0 and M.line_in(0, M.LINE_IN) == 1.0 and M.line_in(1, M.LINE_IN) == 0.0, "lines ring by ring")
+	ok(M.node_in(0, M.LINE_IN) == 0.0 and M.node_in(0, M.LINE_IN + M.RING_FADE) == 1.0, "node fades in after its line")
+	for i in 3:
+		ok(M.line_in(i, M.appear_time(3)) == 1.0 and M.node_in(i, M.appear_time(3)) == 1.0, "in: all drawn at the end")
 	# Ring order comes from TreeLayout.onion: a → b → c.
 	var g := {"a": {"parents": []}, "b": {"parents": ["a"]}, "c": {"parents": ["b"]}}
 	ok(TreeLayout.onion(g, false)[0] == ["c"] and TreeLayout.onion(g, true)[0] == ["a"], "onion order from the layout")
