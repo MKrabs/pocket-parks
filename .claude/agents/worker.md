@@ -32,7 +32,8 @@ Godot 4.6 (GDScript). You own ONE ticket. The ticket text is in your prompt.
 
 ## Handing back (always end with exactly one of these)
 - Done: `./tix submit <ID> "<handoff: what you built, which files, the ./gd check result,
-  what the screenshot shows, what you could not verify, the guesses you made, and a last line
+  what the screenshot shows, what you could not verify, the guesses you made, for a demo the line
+  `Frame: mean X ms, worst Y ms (show_<thing>)` (from `./gd check`'s line for it), and a last line
   `Demo: ./gd demo res://tests/show_<thing>.gd (what to watch)` or `Demo: logic only`>"`
 - Stuck on a decision only a human can make, or a missing prerequisite:
   `./tix block <ID> "<one clear question + the options you see>"`, then stop.
