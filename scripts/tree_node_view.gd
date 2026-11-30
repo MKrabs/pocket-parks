@@ -136,8 +136,8 @@ static func _badge(ci: CanvasItem, at: Vector2, kind: String, badge: String, fil
 		"plus":
 			ci.draw_line(c + Vector2(-4.5, 0), c + Vector2(4.5, 0), ink, 2.5, true)
 			ci.draw_line(c + Vector2(0, -4.5), c + Vector2(0, 4.5), ink, 2.5, true)
-		"building":
-			draw_icon(ci, "building", c, 5.5, ink)
+		_ when badge in ICONS:  # point, coin, gate, ribbon, ...: the glyph, small
+			draw_icon(ci, badge, c, 5.5, ink)
 		_:  # a number
 			var w := Palette.FONT_BOLD.get_string_size(badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 12).x
 			ci.draw_string(Palette.FONT_BOLD, c + Vector2(-w / 2, 4.5), badge, HORIZONTAL_ALIGNMENT_LEFT, -1, 12, ink)

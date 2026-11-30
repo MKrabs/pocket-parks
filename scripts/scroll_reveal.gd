@@ -136,7 +136,9 @@ func set_tabs(labels: Array, crowned: Array, current: int) -> void:
 func _ribbon(i: int) -> Rect2:
 	var c := _centre()
 	var left := inner_edges().x
-	var w := (RIB_LEN + (RIB_CURRENT if i == _current else 0.0)) * float(_state().gap)
+	var label := Palette.FONT_BOLD.get_string_size(str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x if i < _labels.size() else 0.0
+	var fit := label + (18.0 if i < _crowned.size() and _crowned[i] else 0.0) + 34.0  # a long label gets a longer ribbon
+	var w := (maxf(RIB_LEN, fit) + (RIB_CURRENT if i == _current else 0.0)) * float(_state().gap)
 	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP)
 	return Rect2(left, bottom - RIB_H, w, RIB_H)
 
