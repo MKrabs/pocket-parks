@@ -200,6 +200,7 @@ func new_day() -> void:
 	if _entrance.x >= 0:
 		for s in staff:
 			s.merge(_walker(s["kind"]), true)
+			s.erase("goal")
 
 func _load(map: ParkMap) -> void:
 	map.tree = tree
@@ -893,7 +894,8 @@ func _step_guard(s: Dictionary) -> void:
 		s["pause"] = CATCH_PAUSE
 		s["path"] = []
 
-## Janitors spend `clean` ticks on a littered spot, then head for the nearest litter within `reach`, else wander.
+## Janitors spend `clean` ticks on a littered spot, then head for the nearest litter within `reach` that no other
+## janitor has claimed (its `goal`), else wander. Claims keep a crew from bunching up on the same spot.
 func _step_staff(s: Dictionary) -> void:
 	if s["kind"] == "guard":
 		_step_guard(s)
@@ -905,13 +907,19 @@ func _step_staff(s: Dictionary) -> void:
 		return
 	if not _walk(s, stat(s, "speed")):
 		return
-	if litter.has(s["cell"]):
+	s.erase("goal")
+	var taken := {}
+	for o in staff:
+		if o.has("goal"):
+			taken[o["goal"]] = true
+	if litter.has(s["cell"]) and not taken.has(s["cell"]):
 		s["work"] = stat(s, "clean")
+		s["goal"] = s["cell"]
 		return
 	var best := Vector2i(-1, -1)
 	var best_d: int = stat(s, "reach") + 1
 	for c: Vector2i in litter:  # nearest by walk; grid distance is a lower bound, so it skips the far ones cheaply
-		if absi(c.x - s["cell"].x) + absi(c.y - s["cell"].y) >= best_d:
+		if taken.has(c) or absi(c.x - s["cell"].x) + absi(c.y - s["cell"].y) >= best_d:
 			continue
 		var d := _astar.get_id_path(s["cell"], c).size() - 1
 		if d >= 0 and d < best_d:
@@ -919,6 +927,7 @@ func _step_staff(s: Dictionary) -> void:
 			best_d = d
 	if best.x >= 0:
 		_go(s, best)
+		s["goal"] = best
 	elif not litter.is_empty() and not _paths.is_empty():
 		_go(s, _paths[_rng.randi() % _paths.size()])  # litter somewhere, out of reach: wander to find it
 
