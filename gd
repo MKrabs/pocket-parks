@@ -67,7 +67,7 @@ case "${1:-}" in
   demo)
     timeout 120 "$G" --headless --path . --import >/dev/null 2>&1
     exec "$G" --path . -s "${2:?usage: ./gd demo res://tests/show_<thing>.gd}" -- --fps ;;
-  run)  exec "$G" --path . ;;
+  run)  timeout 120 "$G" --headless --path . --import >/dev/null 2>&1; exec "$G" --path . ;;  # import: merges add class_names the cache lacks
   edit) exec "$G" --path . -e ;;
   *) sed -n '2,14p' "$0"; exit 1 ;;
 esac

@@ -503,8 +503,9 @@ func _close_card() -> void:
 func _fill_card() -> void:
 	if card_id == "":  # closed before a deferred refill
 		return
-	for n in card.get_children():
-		n.free()
+	for n in card.get_children():  # queue_free: the pressed button may still be emitting
+		card.remove_child(n)
+		n.queue_free()
 	var info := card_info(sim.tree, card_id, sim.money)
 	var col := VBoxContainer.new()
 	col.add_theme_constant_override("separation", 8)

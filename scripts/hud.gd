@@ -486,8 +486,8 @@ func _draw_badge() -> void:
 	_badge.draw_colored_polygon(ring, Palette.CREAM)
 	ring.append(ring[0])
 	_badge.draw_polyline(ring, Palette.shade(Palette.STONE, 0.12), 4.0, true)
-	if progress > 0.0:  # clockwise from the top
-		var steps := 48
+	var steps := 48
+	if roundi(steps * progress) > 0:  # clockwise from the top; under one step there's no arc to draw
 		var part := ring.slice(0, 0)
 		for i in roundi(steps * progress) + 1:
 			part.append(ring[(i + steps * 3 / 4) % steps])

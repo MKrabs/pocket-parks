@@ -36,8 +36,9 @@ func show_pins(t: ParkTree) -> void:
 		return
 	var glowing := _drawn.filter(func(r: Array) -> bool: return r[1] == "claimable").map(func(r: Array) -> String: return r[0])
 	_drawn = now
-	for c in get_children():
-		c.free()
+	for c in get_children():  # queue_free: a clicked row may still be emitting
+		remove_child(c)
+		c.queue_free()
 	for r: Array in now:
 		var row := _row(r[0], r[1], r[2])
 		add_child(row)
