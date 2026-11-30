@@ -12,6 +12,7 @@ signal closed
 const RING_GAP := 120.0
 const PICK_R := 34.0  # map px around a node that count as clicking it
 const KNOT_AT := 18.0  # px before an "all of" node where its lines meet
+const HUB_R := 40.0  # the hub's circle; its lines start at its rim
 
 var sim: ParkSim  # the tree is sim.tree (a restore replaces it)
 var chapter := ""
@@ -104,7 +105,7 @@ class Hub extends Node2D:  # the ✦ in the centre with the points to spend
 			points = v
 			queue_redraw()
 	func _draw() -> void:
-		draw_circle(Vector2.ZERO, 40.0, Color(Palette.BUTTER, 0.12), true, -1.0, true)
+		draw_circle(Vector2.ZERO, HUB_R,Color(Palette.BUTTER, 0.12), true, -1.0, true)
 		TreeNodeView.draw_icon(self, "point", Vector2(0, -6), 24.0, Palette.BUTTER)
 		var s := str(points)
 		var w := Palette.FONT_BOLD.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
@@ -179,6 +180,8 @@ func close() -> void:
 
 ## A pin was clicked: its card, over the park, centred (or the tree's own card when the tree is up).
 func open_pin(id: String) -> void:
+	if card.visible and card_id == id:  # already open: no second pop
+		return
 	if is_open():
 		open_card(id)
 		return
@@ -296,7 +299,7 @@ func _build(ch: String) -> void:
 
 func _line(from: String, to: String, a: Vector2, b: Vector2) -> void:
 	var l := Line.new()
-	l.a = a.move_toward(b, 0.0 if from.begins_with("knot:") else (30.0 if from == "" else TreeNodeView.R))
+	l.a = a.move_toward(b, 0.0 if from.begins_with("knot:") else (HUB_R if from == "" else TreeNodeView.R))
 	l.b = b.move_toward(a, 0.0 if to.begins_with("knot:") else TreeNodeView.R + 2.0)
 	_lines[[from, to]] = l
 	_layer.add_child(l)
@@ -304,10 +307,10 @@ func _line(from: String, to: String, a: Vector2, b: Vector2) -> void:
 func _tabs() -> void:
 	var chs := sim.tree.chapters()
 	var to: String = _switch.get("to", chapter)
-	if card.visible:
-		scroll.set_tabs([], [], -1)  # the card covers the ribbons
-	else:
-		scroll.set_tabs(chs.map(chapter_title), chs.map(sim.tree.finished), chs.find(to))
+	scroll.set_tabs(chs.map(chapter_title), chs.map(sim.tree.finished), chs.find(to))
+	var r := 0.0 if card.visible else 1.0  # the card covers the ribbons: they roll in under it, and out again
+	if r != scroll.ribbons:
+		Motion.glide(scroll, "ribbons", r)
 
 ## Every dot, line and knot from the tree's current state (or as it was before a queued claim that still has to play).
 func refresh() -> void:

@@ -4,7 +4,8 @@ extends SceneTree
 # switch chapters (the onion).
 # ./gd demo res://tests/show_tree.gd
 # Stills: ./gd shot shots/TREE2.png 2 res://tests/show_tree.gd   CARD=<node id> opens its card, CH=<chapter> shows it,
-# SWITCH=1 switches chapters every 3 s,
+# SWITCH=1 switches chapters every 3 s, CARDS=1 opens and closes a card (the ribbons roll in and out, a second pin
+# click does nothing),
 # CLAIM=<node id> claims it at once (CH=park CLAIM=park_lv3 at 1 s: the fuse burning to the 3rd shed's lock).
 
 func _initialize() -> void:
@@ -31,7 +32,20 @@ func _initialize() -> void:
 		if OS.get_environment("CLAIM") != "":
 			screen.claim(OS.get_environment("CLAIM"))
 		if OS.get_environment("SWITCH") != "":
-			_cycle(screen)).call_deferred()
+			_cycle(screen)
+		if OS.get_environment("CARDS") != "":
+			_cards(screen)).call_deferred()
+
+## CARDS=1: a card opens (the ribbons roll in under it), its pin is clicked again 1 s later (no second pop), it closes
+## at 2 s (the ribbons roll back out); every 3 s.
+func _cards(screen: TreeScreen) -> void:
+	while true:
+		await create_timer(1.0).timeout
+		screen.open_pin("park_lv2")
+		await create_timer(1.0).timeout
+		screen.open_pin("park_lv2")
+		await create_timer(1.0).timeout
+		screen.back()
 
 ## SWITCH=1: Zoo (4 rings) → Your park (7) → A fresh start (6) → Zoo ..., one switch every 3 s.
 func _cycle(screen: TreeScreen) -> void:

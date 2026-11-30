@@ -33,6 +33,10 @@ var _running := false
 var _labels: Array = []
 var _crowned: Array = []
 var _current := -1
+var ribbons := 1.0:  # how far the ribbons are unrolled on top of the rollers' gap (0: rolled in under a card)
+	set(v):
+		ribbons = v
+		queue_redraw()
 
 func _init(c: Control) -> void:
 	content = c
@@ -138,7 +142,7 @@ func _ribbon(i: int) -> Rect2:
 	var left := inner_edges().x
 	var label := Palette.FONT_BOLD.get_string_size(str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x if i < _labels.size() else 0.0
 	var fit := label + (18.0 if i < _crowned.size() and _crowned[i] else 0.0) + 34.0  # a long label gets a longer ribbon
-	var w := (maxf(RIB_LEN, fit) + (RIB_CURRENT if i == _current else 0.0)) * float(_state().gap)
+	var w := (maxf(RIB_LEN, fit) + (RIB_CURRENT if i == _current else 0.0)) * float(_state().gap) * ribbons
 	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP)
 	return Rect2(left, bottom - RIB_H, w, RIB_H)
 
@@ -220,7 +224,7 @@ func _draw_ribbon(i: int) -> void:
 	draw_colored_polygon(tail, col)
 	draw_rect(Rect2(r.position.x, r.end.y - 5.0, r.size.x - notch, 5.0), Palette.shade(col, 0.12))  # soft underside
 	var ink := Palette.INK
-	ink.a = clampf((float(_state().gap) - 0.75) / 0.25, 0.0, 1.0)  # the label shows once it has unrolled
+	ink.a = clampf((float(_state().gap) * ribbons - 0.75) / 0.25, 0.0, 1.0)  # the label shows once it has unrolled
 	if ink.a <= 0.0:
 		return
 	var x := r.position.x + ROLLER_W / 2.0 + 10.0

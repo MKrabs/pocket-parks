@@ -33,6 +33,7 @@ var sim: ParkSim
 var map: ParkMap   # building names for the bubble, footprints for the colour focus
 var cam: Camera2D  # null in tests: nothing moves
 var phase := ""    # "" | near | catch | out
+var hold := false  # main sets it while the park tree is up: a catch then waits until it closes
 var t := 0.0       # s real time in this phase
 var steps := Steps.new()
 var panel := InsetPanel.new()
@@ -95,6 +96,10 @@ func step(delta: float) -> void:
 	if not visible:  # main hides it while away visiting: catches at home don't play, and one under way just ends
 		_seen = sim.arrests.size()
 		if phase != "":
+			_end()
+		return
+	if hold and phase in ["", "near"]:  # arrests stay unseen, so the first one plays once the tree closes
+		if phase == "near":
 			_end()
 		return
 	if phase in ["", "near"] and not sim.first_caught:

@@ -101,6 +101,30 @@ func _initialize() -> void:
 	screen.back()
 	ok(screen.card_id == "", "Esc closes")
 
+	# a pin clicked while its card is open: no second pop; the ribbons roll in under a card and out after
+	screen.open_pin("park_shed2")
+	screen.card.scale = Vector2.ONE
+	screen.open_pin("park_shed2")
+	ok(screen.card.visible and screen.card.scale == Vector2.ONE, "the open pin's card doesn't pop again")
+	await create_timer(Motion.BAR_TIME + 0.1).timeout
+	ok(is_zero_approx(screen.scroll.ribbons) and screen.scroll.tab_at(screen.scroll._ribbon(0).position) == -1,
+		"ribbons rolled in under the card")
+	screen.back()
+	await create_timer(Motion.BAR_TIME + 0.1).timeout
+	ok(is_equal_approx(screen.scroll.ribbons, 1.0), "ribbons out again (%.2f)" % screen.scroll.ribbons)
+
+	# the first catch waits while the tree is up, and plays once it closes
+	var fc := FirstCatch.new()
+	fc.sim = s2
+	fc.hold = true
+	s2.arrests.append({"tick": 0, "pos": Vector2(5, 5), "guard": 0, "amount": 40, "wrongful": false, "kind": "thief"})
+	fc.step(0.1)
+	ok(fc.phase == "" and not s2.first_caught, "no cutscene inside the tree")
+	fc.hold = false
+	fc.step(0.1)
+	ok(fc.phase == "catch" and s2.first_caught, "it plays after the tree closes")
+	fc.free()
+
 	# chapter switches between chapters of different ring counts: the new one comes in ring by ring from the centre,
 	# lines first
 	s2.tree.opened.append("zoo")
