@@ -154,7 +154,16 @@ check progress and to plan.
   zoo gate, paths and shed (1) → wood-fence habitat + capybara (1) → wall habitat + takin (2, needs specialties in *Your
   park*) → **red panda** (3 ✦ + $2,000 + "a wall habitat at comfort 80", needs **all** of: wall habitat, trees &
   fountain). That's 8 ✦ to the far end. The other branches: glass habitat (2) → otter, platypus; aviary (3) → the birds;
-  snack cart → hot dogs & burgers (2); missions: 3 species (+1), a habitat at comfort 80 (+1).
+  snack cart (1) → hot dogs & burgers (2). Missions, 6 ✦ in two chains that are open (and free) the moment the theme is
+  picked: 3 species (+1) → 5 species (+1) and 8 trees, fountains or ponds (+1); a habitat at comfort 80 (+1) → 4 habitats
+  (+1) → a habitat at level 2 (+1).
+  The other 4 themes follow the zoo's shape: gate, paths and shed (1) → first attraction (1) → a 2 ✦ node (needs
+  specialties) → the **signature** (3 ✦ + $2,000 + an old tier-2 check, needs **all** of: the 2 ✦ node and the decor node
+  (1)). That's 8 ✦ to the far end, plus food branches beside it and 6 ✦ of missions (the old tier checklists). Festival:
+  arch → bandstand → picnic lawn → **stage**. Cinema: ticket booth → screen room → candy bar & lobby café → **big
+  screen**. Amusement: ticket arch → teacups → Ferris wheel → **coaster**. Conference: registration desk → booth → expo
+  stand & pavilion → **main stage**. A theme may play around its name in its node names ("Premiere", "Spin faster",
+  "Churros!", "Coffee for all").
   **Branch out** (a mission deep in the first theme: 3 different attractions of that theme) opens the picker for a second
   theme. Tier 3 signatures stay with TIER3.
 
