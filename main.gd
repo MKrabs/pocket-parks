@@ -329,6 +329,7 @@ func new_park() -> void:
 	get_tree().reload_current_scene()  # _seed's run-down start switches to the park pack
 
 func _process(delta: float) -> void:
+	first.hold = tree_screen.is_open()
 	AnimalView.speed = 1 if visiting else hud.speed * first.scale()  # animals follow the sim's speed, like walkers
 	_acc += delta * ParkSim.TPS * first.scale()  # slow motion only happens at home
 	while _acc >= 1.0:

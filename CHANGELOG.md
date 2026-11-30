@@ -16,6 +16,10 @@ and the game shows the latest entry in its "What's new" card.
   points at it (it was "Your park book").
 - **Branch out** (opens your second theme) now sits deeper in your first theme: it comes after the
   second big building on the main line (the Wall Habitat in the zoo), 4 ✦ in.
+- In the park tree, the chapter ribbons now roll in when a card opens and roll back out when it closes, instead
+  of vanishing; the lines from the centre ✦ start at the edge of its circle.
+- Clicking a pin whose card is already open no longer pops the card again, and the first-catch scene waits until
+  you close the park tree, then starts a moment later.
 - **Cinema's Branch out can now be finished:** it asks for 3 attractions (screen rooms count again) instead of
   3 different ones, which the cinema doesn't have.
 - **A new park starts run down:** the gate is wrecked, the path has gaps and there are no snack stands or habitat.
