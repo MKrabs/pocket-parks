@@ -1,7 +1,7 @@
 ---
 id: TREE6
 title: Redesign the park tree as a real skill tree (connected nodes, prerequisites, paths)
-status: todo
+status: done
 deps: 
 area: design
 parent: 0.8
@@ -76,3 +76,26 @@ root is added and the gate card becomes the root's quest. Points stay at park le
 1. Does a node unlock instantly, or does a builder have to build it (a timer, like upgrades)? Default: instant.
 2. Dropping a theme: do you get the points back? Default: yes, half.
 3. Total points vs nodes: about enough for half of a theme's branch plus the trunk (as decided on 2026-11-27)?
+
+## Owner's design (2026-11-30) → written into docs/design/game.md → "The park tree". Options A–C above are superseded.
+Claude's review passes ("does this make sense / why not / is it possible"), and what each one changed:
+1. Missions give ✦ and dropping refunds ✦ → you could farm by picking and dropping a theme. → Rewards are paid once per park, ever.
+2. If guards or Visit cost ✦, a player who never buys them is defenceless while bad actors arrive from day 3. → Order and
+   Neighbours are mission-only branches, and defence is never bought. A test checks the no-soft-lock invariant.
+3. 25 ✦ never buys a whole chapter, so "finished + crown" would never happen. → Default: crowned when any one branch's far
+   end is claimed. OWNER: confirm.
+4. Background constellations look like tree lines. → Thinner, fainter, cooler, and kept clear of nodes.
+5. A theme node that needs a Your-park node (specialties) can't be drawn across chapters. → It shows as one more requirement dot.
+6. Is the neutral park too long before a theme? → "Choose a theme" keeps exactly the 2026-11-27 gate (owner-decided); after
+   it, Your park and the theme run in parallel.
+7. Claiming from a pin skips the fuse moment. → Claims queue their fuse animations for the next tree open.
+8. Dragging forever, you get lost. → Clamped bounds, plus Home or a double click to recentre.
+9. The chapter tabs and the half-half card fight for the side. → The tabs are ribbons on the left roller, and the card covers them while open.
+10. "Locked further away doesn't show connections": nodes stay as faint icons, so planning still works. Only the lines are
+    hidden, like stars not yet joined into a constellation.
+11. "Nothing" rewards → every node gives something.
+12. "Last opened" read as the last chapter that opened (not the last one viewed). OWNER: confirm.
+13. Possible in Godot? Yes. It's all _draw and polygons plus the existing Motion, Effect, InsetPanel.place and the park
+    camera's pinch/pan rules. No assets, no addons.
+Tickets: TREE7 model, TREE8 layout, TREE9 star map, TREE10 node look, TREE12 scroll (all parallel); TREE11 motion
+(after 8+10); TREE2 screen (after 7, 9–12); TREE13 pins + hero (after 2); TREE3 bar (after 2).

@@ -90,33 +90,131 @@ catching, collecting fines) is playable solo.
 - **Lending builders** (needs networking): a friend requests one of your builders, and **the owner sets the price**.
   The builder works in their park. Parked until M4.
 
-## Park level (Decided)
-Guests served and happiness fill an XP ring. Each park level unlocks things: more builder sheds, a higher
-maximum building level, the second specialty, later map plots and themes. One progression thread.
+## Park level (changed 2026-11-30)
+Guests served and happiness fill an XP ring. **Each level-up gives 1 park point (✦)** and nothing else (Default). Everything
+the level used to unlock (sheds, maximum building level, specialties, plots, size variants, fences, animals) moves into the
+park tree. The send limit (3 + level) stays.
 
-## The park tree (Decided by owner 2026-11-27; numbers and node lists are Defaults)
-A park starts neutral and grows into **at most two themes**. The tree is explicit: a screen you open, plan with and track.
-- **It opens when the basic park is good enough,** not after waiting for a level. A small card shows the checklist:
-  1. 3 different buildings at level 2;
-  2. 6 different building types in the park;
-  3. a day with an average guest mood of 70 or more;
-  4. a thief you sent gets away with loot (a bot park counts; a friend's park is never required);
-  5. you catch a bad actor in your own park (a guard, or your accusation).
-  No condition can be met by only upgrading what you have, or by waiting. Every condition is doable solo.
-- **Each theme has 3 tiers.** A tier opens with a small mixed checklist from that theme (e.g. zoo tier 2: 3 species, a
-  habitat at comfort 80, a level-2 aviary): never "all at max", never upgrades alone.
-  - Tier 1: the theme's basic buildings. Tier 2: depth (variants, upgrades, more animals and fences). Tier 3: a signature
-    system (e.g. hotel and monorail for a holiday park, live events). Tier 3 is designed later, per theme.
-- **Nodes cost tree points;** a park earns one per park level. There are about enough for half of a theme's nodes, so
-  parks differ.
-- **A second theme** can start once the first is at tier 2. Its pack is **added** to the build bar; the neutral park pack
-  stays. No third theme.
-- **Dropping a theme:** its buildings stay and keep working, but can't be built new or upgraded, and its tree progress
-  resets.
-- Park level still sets the pace (sheds, plots, maximum building level); the level unlocks for fences, animals and
-  variants move into the zoo's tree.
-- Onboarding goal 6 (choose your direction) is the stand-in until the tree ships; then goal 6 becomes "Open the park tree"
-  pointing at the checklist.
+## The park tree (Decided by owner 2026-11-30, replaces the 2026-11-27 gate and tiers; Claude's fills marked Default)
+The tree is the one place for progress: missions, unlocks and build paths. The goal card goes away. Players open it to
+check progress and to plan.
+
+**Model**
+- **Park points (✦)** sit in the centre. They are not the park level. They come from level-ups and mission nodes, and
+  purchase nodes spend them.
+- **A node** has *needs* and *gets*:
+  - **needs:** its parent nodes in the graph; quests (build X, a day with mood 70, ...); resources (✦, money);
+    nodes in another chapter;
+  - **gets** at least one thing (Default: no empty nodes, which feel like chores): ✦, money, XP, a building, an animal,
+    a capability (building level, a shed, a specialty, a plot, a size variant), a chapter;
+  - **parents:** one node can lead to several, and a node needs **any one** or **all** of its parents (per node);
+  - a **cross-chapter need** can't be drawn as a line, so it shows as one more requirement dot ("Specialties in Your park").
+- **States** (each looks different; see Look):
+  - *hidden*: further than one step past an open node; no lines are drawn to it;
+  - *locked*: right after an open node, but its parents aren't done; shows a lock;
+  - *open*: the parents are done and the needs are in progress; empty dots, one per quest or resource, or a "2/6" chip
+    for 4 or more;
+  - *claimable*: every need is met; the player has to click it;
+  - *claimed*: claiming is instant: it spends the ✦ and money, pays the gets, and lights the way on.
+- **Rewards are paid once per park, ever** (Default). Re-picking a dropped theme doesn't pay its missions again, so
+  dropping can't be farmed.
+- **Dropping a theme** (on its root node's card) refunds **every ✦** spent in that chapter. Its buildings freeze (as
+  before), its tab goes away, and picking it again starts it fresh.
+- **Budget** (Default, to be tuned for fun): at 0.8, about **25 ✦** in total = the cheapest path to the far end of
+  *Your park* (11) + the far end of one theme (8) + 6 spare. Sources: levels 2–10 give 9, chapter 1 gives 2, *Your park*
+  missions give 8, theme missions about 6. So not everything can be bought, and parks differ. By 1.0 there should be
+  enough for most of what a player wants.
+- **No soft-lock** (Default, a rule the tests check): from any state, a node that earns ✦ is reachable without spending
+  any. Defence and visiting are never bought: guards, janitors and Visit stay free, and their branches are missions only.
+
+**Chapters**
+- Vertical tabs, stacked bottom-up in the order they opened. The **most recently opened** chapter is shown by default.
+  A finished chapter is grey with a crown, and can still be opened.
+- A chapter opens when a node's *gets* is that chapter, so there is no fixed order after the first two.
+- **Finished** (Default, Open): ch. 1 is finished when all its nodes are claimed. Any other chapter is finished when the
+  far end of any one of its branches is claimed (the budget never buys a whole chapter).
+- **1. A fresh start** (the old onboarding goals, a straight line; each node auto-pins in turn):
+  repair the gate → name your park + $100 · connect the gate to the path → $100 · build a snack cart → $150 ·
+  open the gate → the first guests + 1 ✦ · plant a tree beside a path → the Fountain · open your park book (the tree) →
+  1 ✦, chapter 2, the Visit button.
+- **2. Your park** (neutral). Its branches go out from the centre (Default numbers):
+  - *Builders* (buy): building level 2 (1) → 2nd shed (1 + $300) → specialties (1) → building level 3 (2) → 3rd shed
+    (2 + $800) → 2nd specialty (2) → 4th shed (2). That's 11 ✦ to the far end.
+  - *Land* (buy): plot 1 (1) → plot 2 (1) → plot 3 (2) → plot 4 (2) → plot 5 (2). Plots still cost money when you place
+    them.
+  - *Bigger stands* (buy): 2×1 variants (1) → 2×2 variants (2; needs **all** of: 2×1 and building level 3).
+  - *Guests* (missions): 6 different building types (+1 ✦) → a day with average mood 70 (+1) → 10 lovely strolls in a
+    day (+1) → 200 guests in a day (+1).
+  - *Order* (missions): hire a guard ($200) → catch a bad actor (+1 ✦; the First catch scene) → $500 in fines (+1).
+  - *Neighbours* (missions): visit a park ($100) → send 5 guests (+1 ✦) → a thief you sent gets away (+1; the notice).
+  - **Choose a theme** (1 ✦): needs **all** of mood 70, catch a bad actor and a thief got away, plus the quest "3
+    different buildings at level 2". These are the 2026-11-27 gate's five conditions. Gets: a theme picker → a theme
+    chapter.
+- **Theme chapters** (5 themes, at most 2 at once). The old tier checklists become quests on single nodes. Zoo, as an example:
+  zoo gate, paths and shed (1) → wood-fence habitat + capybara (1) → wall habitat + takin (2, needs specialties in *Your
+  park*) → **red panda** (3 ✦ + $2,000 + "a wall habitat at comfort 80", needs **all** of: wall habitat, trees &
+  fountain). That's 8 ✦ to the far end. The other branches: glass habitat (2) → otter, platypus; aviary (3) → the birds;
+  snack cart → hot dogs & burgers (2); missions: 3 species (+1), a habitat at comfort 80 (+1).
+  **Branch out** (a mission deep in the first theme: 3 different attractions of that theme) opens the picker for a second
+  theme. Tier 3 signatures stay with TIER3.
+
+**The tree screen**
+- **Background:** a dark night sky like a real star map: seeded stars, some pulsing slowly, and now and then a
+  constellation fading in and out. It's part of the map, so it moves with drags and zooms (no parallax). Background
+  constellations are thinner, fainter and cooler than node lines and keep clear of nodes, so they never read as part of
+  the tree (Default).
+- **Layout:** fixed. Ring = depth from the centre, branches = sectors, and an "all of" node sits between its parents. It's
+  worked out from the graph, so it's the same every time (Default). Hidden nodes show as small faint icons with no
+  lines, like stars not yet joined into a constellation; their card shows what they give, not how to get there.
+- **Moving:** drag in any direction (mouse drag, or a two-finger swipe as in the park). Wheel or pinch zooms 0.5–2×.
+  The map is clamped to the graph plus a margin, and Home or a double click recentres on the ✦ (Default).
+- **Chapter switch:** the nodes fade out ring by ring from the outside in, like onion layers; then the new chapter's
+  nodes come in ring by ring from the centre out. The ✦ in the centre stays put.
+- **Node card:** clicking a node opens a half-half view, the same split as First catch. The map pans so the node is
+  centred in its half, and the card fills the other half (node right of centre: card on the left). It shows a big icon,
+  the name, Gets, and Needs with live progress, plus Claim and Pin (and Drop on a theme's root). Esc or a click on the
+  sky closes it. While the card is open it covers the chapter tabs.
+- **The ✦ chip** next to the park name opens the tree (also **P**). It shows a count of claimable nodes (Default).
+
+**Look of a node (Default, the owner judges)**
+- **Shape = kind:** a *round* node is something you do (a mission: a star you light up by playing). A *squircle* node is
+  something you buy (a solid thing, as in the shape language). A node that has quests and a price is round.
+- **State = fill and light**, never colour alone:
+  - *hidden*: a faint small icon;
+  - *locked*: dim, with a lock badge; the line to it is an unlit fuse (a dotted cord);
+  - *open*: a lit outline (hollow = not yet filled), the icon, and dots on the rim that fill as needs are met (or
+    the "2/6" chip);
+  - *claimable*: full colour with a slow pulse and a sparkle; the only node that moves, because it's the only one asking
+    for a click;
+  - *claimed*: solid and calm, with a small glint; the lines out of it are solid and warm.
+- **"All of" joins:** the incoming lines meet in a small knot just before the node, and the knot lights only once
+  all of them are lit.
+- **Icons:** one big glyph for what you get, plus a small badge for how. For example: up arrow + small building =
+  building level; hard hat + "+" = a shed; wrench = a specialty; tile + "+" = a plot; building silhouette = a new
+  building; paw = an animal; coin = money; ring star = XP; ✦ = points; ribbon = a chapter; a mission's verb (hammer,
+  path, heart, shield, footprints) for what it asks.
+- **Motion:**
+  - *claim*: the node pops (Motion's overshoot), and the gets fly to the ✦ or to the HUD;
+  - then a spark burns along each outgoing fuse like a firework fuse;
+  - each child's lock pops its shackle, drops and fades, and the child opens;
+  - the newly reachable lines draw in like a constellation.
+  Claims made outside the tree queue their fuse animations, which play the next time the tree opens (Default).
+
+**Pins**
+- The player pins nodes they're working on (Default: up to 3). Pins show under the park name, where the goal card
+  was: icon, name and progress dots. A pin glows when its node becomes claimable.
+- Clicking a pin opens the same card (Claim works there too) with **Open in tree**. That runs a hero transition: the tree
+  scroll opens and the card travels to where it opens in the tree.
+
+**Opening and closing: a scroll**
+- **Open:**
+  1. A closed scroll (both rollers together, vertical) rises from the bottom centre to the centre and overshoots a
+     little on a spring.
+  2. At the top of the overshoot, while it settles down and after, the rollers part sideways and reveal the sky map.
+  3. The chapter tabs are ribbons hanging off the left roller (Default).
+- **Close:** the same, reversed.
+- **Hero card:** during the reveal it sticks to the inner edge of the roller on its side (right of the left roller, or
+  left of the right one) until it reaches its place, then stops there while the roller goes on.
 
 **First catch (Decided by owner 2026-11-29, second pass; replaces the earlier cut-in).** A guided slow-motion scene. The
 first time a bad actor is caught in your park, the camera moves to the spot just before it happens and the park slows down.
@@ -249,7 +347,7 @@ an amusement park, a convention, a food festival or a cinema park only when the 
 - **The run-down start:** today's seeded layout, in the neutral pack, with the gate **wrecked**, gaps in the path, no snack stands and no
   habitat. The builder shed and its builder are there. $500. The gate is **closed**: no guests arrive until goal 4.
 - **The caretaker:** a bean standing by the gate. One speech-bubble line per goal, nothing to click through.
-- **Goals:** a small card under the park name shows the current goal and its reward (money or XP):
+- **Goals** (since 2026-11-30 these are chapter 1 of the park tree, "A fresh start"; the goal card becomes pins): a small card under the park name shows the current goal and its reward (money or XP):
   1. *Repair the gate* (its pin → Repair): pins, builders, time. Then the **identity card opens as "Name your park"**.
   2. *Connect the gate to the path*: paths.
   3. *Build a snack stand*: the bar and placing.
@@ -272,7 +370,7 @@ an amusement park, a convention, a food festival or a cinema park only when the 
 **Next**
 1. **0.7, first start:** the onboarding above, before friends play.
 
-2. **0.8, the park tree:** see "The park tree".
+2. **0.8, the park tree:** see "The park tree" (redesigned 2026-11-30).
 
 **Ideas, not designed yet** (tickets): biomes (BIOME), an earned premium
 currency (PREM), starting as a visitor in a grand park (VISIT0).
