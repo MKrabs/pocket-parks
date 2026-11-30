@@ -292,17 +292,20 @@ func _init() -> void:
 	ok(stuck == 0, "no soft-lock in 200 random walks")
 
 	# Budget (Defaults): far ends and the ✦ a park can earn at 0.8.
-	var earn := ParkLevel.MAX - 1
+	var earned := {}
 	for id: String in ParkTree.nodes():
 		var d := ParkTree.node(id)
-		if d["chapter"] in ["start", "park", "zoo"]:
-			for g: Dictionary in d["gets"]:
-				if g["type"] == "points":
-					earn += g["n"]
-	print("budget: far end of Your park %d ✦, of the zoo %d ✦, earnable %d ✦ (levels %d)" % [far("park"), far("zoo"), earn, ParkLevel.MAX - 1])
+		for g: Dictionary in d["gets"]:
+			if g["type"] == "points":
+				earned[d["chapter"]] = earned.get(d["chapter"], 0) + g["n"]
+	var base: int = ParkLevel.MAX - 1 + earned["start"] + earned["park"]
+	print("budget: levels %d, ch. 1 %d, Your park %d (far end %d)" % [ParkLevel.MAX - 1, earned["start"], earned["park"], far("park")])
 	ok(far("park") == 11, "cheapest path to the far end of Your park = 11")
-	ok(far("zoo") == 8, "cheapest path to the far end of the zoo = 8")
-	ok(earn >= 20 and earn <= 30, "about 25 ✦ to earn")
+	for th: String in Goals.DIRECTIONS:
+		print("budget: %s missions %d ✦, far end %d ✦, earnable with it %d ✦" % [th, earned[th], far(th), base + earned[th]])
+		ok(far(th) == 8, th + ": cheapest path to the far end = 8")
+		ok(earned[th] == 6, th + ": 6 ✦ of missions")
+		ok(base + earned[th] == 25, th + ": about 25 ✦ to earn")
 
 	# Node data: parents in the same chapter, after/parents exist, every node gets something, every building and
 	# animal is in some node of its theme.
