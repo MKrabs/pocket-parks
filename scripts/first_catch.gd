@@ -13,6 +13,7 @@ extends CanvasLayer
 const NEAR := 0.35      # game speed while the guard closes in (× the player's own speed, which is never touched)
 const NEAR_TILES := 3.0 # a guard this close to a wanted actor starts it
 const NEAR_MAX := 5.0   # s real time: no catch by then (it got away) → ease back
+const AFTER_HOLD := 1.0 # s real time back in the park after the tree closes before a catch can start
 const EASE_IN := 1.0    # s: down to NEAR, camera in
 const REACT := 0.5      # s: the reaction plays to its peak while the park freezes
 const SLIDE := 0.3      # s: the picture slides in
@@ -35,6 +36,7 @@ var cam: Camera2D  # null in tests: nothing moves
 var phase := ""    # "" | near | catch | out
 var hold := false  # main sets it while the park tree is up: a catch then waits until it closes
 var t := 0.0       # s real time in this phase
+var _hold_left := 0.0  # s real time still to wait after hold ends
 var steps := Steps.new()
 var panel := InsetPanel.new()
 var _from_speed := 1.0  # speed and camera weight when this phase began
@@ -98,7 +100,11 @@ func step(delta: float) -> void:
 		if phase != "":
 			_end()
 		return
-	if hold and phase in ["", "near"]:  # arrests stay unseen, so the first one plays once the tree closes
+	if hold:
+		_hold_left = AFTER_HOLD
+	elif phase in ["", "near"]:
+		_hold_left = maxf(_hold_left - delta, 0.0)
+	if _hold_left > 0.0 and phase in ["", "near"]:  # arrests stay unseen: the first one plays a moment after the tree closes
 		if phase == "near":
 			_end()
 		return

@@ -121,8 +121,10 @@ func _initialize() -> void:
 	fc.step(0.1)
 	ok(fc.phase == "" and not s2.first_caught, "no cutscene inside the tree")
 	fc.hold = false
-	fc.step(0.1)
-	ok(fc.phase == "catch" and s2.first_caught, "it plays after the tree closes")
+	fc.step(0.5)
+	ok(fc.phase == "" and not s2.first_caught, "still waiting half a second after the tree closes")
+	fc.step(0.6)
+	ok(fc.phase == "catch" and s2.first_caught, "it plays a moment after the tree closes")
 	fc.free()
 
 	# chapter switches between chapters of different ring counts: the new one comes in ring by ring from the centre,
