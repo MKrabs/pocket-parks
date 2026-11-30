@@ -12,6 +12,8 @@ and the game shows the latest entry in its "What's new" card.
   can't build or upgrade more of them. The last first-start goal is now "Open the park tree" (the theme picker went
   away: themes come from the tree). Parks saved in a theme keep it as their first theme, with its first buildings
   unlocked.
+- The last chapter-one node in the park tree is now called "Open the park tree", the same as the goal that
+  points at it (it was "Your park book").
 - **Branch out** (opens your second theme) now sits deeper in your first theme: it comes after the
   second big building on the main line (the Wall Habitat in the zoo), 4 ✦ in.
 - **Cinema's Branch out can now be finished:** it asks for 3 attractions (screen rooms count again) instead of
