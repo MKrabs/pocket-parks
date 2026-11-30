@@ -16,17 +16,23 @@ Parked stays parked.
   hand back with evidence. They never make product decisions.
 
 ## How work flows
+- **Bundles** (`tickets/BUNDLES.md`: Now / Next / Later / Inbox / Shipped). One bundle at a time: a goal the owner can
+  play, a "done when" line, 3–6 tickets (`parent: <bundle key>`) and a human GATE ticket that depends on all of them.
+  The factory only claims tickets of the Now bundle. Owner ideas and spec changes that come up mid-bundle go to the
+  Inbox, not into tickets (small fixes on a ticket in review are still rejects). When the gate is played:
+  `./tix close` ships the bundle (open tickets → Inbox, first Next → Now); then Claude sorts the Inbox into bundles,
+  writes the next bundle's tickets and shows the owner the plan. Ticket the Next bundle only when it becomes Now.
 - `tickets/<ID>.md` = one ticket. Header: status, deps, area, parent, human.
 - `./factory` claims every READY ticket (todo + deps done + not human), up to the WIP
   limit of 4. It runs one `worker` per ticket in `.claude/worktrees/<ID>` on branch
   `t/<ID>`, headless, capped per run (`FACTORY_BUDGET_USD`, default $3).
 - `./wall` = tmux view: board on the left, live worker panes on the right. Its status bar shows
-  "◉ reviews open: N  [next] [all] [topic X·k]", always on (topic = related tickets: same id prefix, deps, or same source ticket).
+  "▶ <bundle> ▓▓░░ 2/5   ◉ reviews open: N  [next] [all] [topic X·k]", always on (topic = related tickets: same id prefix, deps, or same source ticket).
 - `./review` (or `/review`, or click a button in the bar) = the owner's review session: a `review` window goes through every
   review/blocked ticket one by one. A `reviewer` agent (`.claude/agents/reviewer.md`) summarises, opens the demo
   (`./gd demo res://tests/show_<x>.gd`, named on the handoff's `Demo:` line) or draws the logic, asks 1–3
   questions, then approves/rejects/unblocks on the owner's word, and the next ticket comes up.
-- `./tix board`, `./tix approve ID` (merges the branch), `./tix reject ID "why"`,
+- `./tix board` (Now bundle + its tickets, then what's ahead), `./tix close`, `./tix approve ID` (merges the branch), `./tix reject ID "why"`,
   `./tix unblock ID "answer"`, `./tix done ID` (for human-only tickets).
 - Logs: `tickets/log.txt` (state changes, cost per run), `logs/<ID>-<time>.jsonl`.
 
@@ -53,7 +59,7 @@ Godot binary: `$GODOT`, default `~/Downloads/Godot_v4.6.2-stable_linux.x86_64`.
 - **Product decisions belong to the owner.** Implementation details are yours: guess,
   and name the guess in the handoff.
 - **Parked means don't design it or scaffold for it.** See `docs/design/game.md` → Parked.
-- New ideas become one-line tickets right away, so nothing lives only in chat.
+- New ideas become one line in the Inbox of `tickets/BUNDLES.md` right away, so nothing lives only in chat.
 - **Slowdowns** (a show script near or over the frame budget, fps dropping) get one line in `tickets/PERF3.md` → Slowdowns, the list for the periodic performance review.
 - **Changelog:** every ticket that changes what a player sees or does adds a line under `## [Unreleased]` in
   `CHANGELOG.md` (Added / Changed / Fixed, player words, no ticket IDs). Claude turns Unreleased into a version.

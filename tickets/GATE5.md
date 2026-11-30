@@ -4,7 +4,7 @@ title: Owner: play the social layer with a friend
 status: todo
 deps: SOC3, SOC4, SOC5
 area: decision
-parent: M5
+parent: social
 human: true
 owner: 
 since: 

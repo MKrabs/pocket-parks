@@ -4,7 +4,7 @@ title: Owner writes the park tree node titles (and quest texts) once 0.8 is done
 status: todo
 deps:
 area: ui
-parent: 0.8
+parent: tree
 human: true
 ---
 ## Goal

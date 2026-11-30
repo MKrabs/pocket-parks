@@ -36,6 +36,6 @@ Say what you are about to do in one line, then do exactly one of these:
   If the merge fails, tell the owner and stop. Don't resolve conflicts here.
 - Reject: `./tix reject <ID> "<what to change, in the owner's words, plus your concrete notes>"`.
 - Unblock: `./tix unblock <ID> "<the owner's answer>"`.
-New ideas from the talk become one-line tickets in `tickets/` (status todo) before you decide.
+New ideas from the talk become one line in the Inbox of `tickets/BUNDLES.md` before you decide (not tickets: the bundle in Now stays as planned).
 As soon as the status changes, `./review` closes this pane and opens the next ticket, so say goodbye first.
 If the owner wants to leave it for later, don't change anything. They press `s` in the left pane.

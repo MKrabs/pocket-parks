@@ -4,7 +4,7 @@ title: Idea: map types / biomes (meadow, red sand, tundra, asphalt city, ...)
 status: todo
 deps: 
 area: world
-parent: 
+parent: world
 human: true
 owner: 
 since: 

@@ -4,7 +4,7 @@ title: Idea: start as a visitor in a grand park, then go home and build your own
 status: todo
 deps: ONB
 area: gameplay
-parent: 
+parent: world
 human: true
 owner: 
 since: 

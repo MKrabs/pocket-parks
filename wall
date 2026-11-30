@@ -7,7 +7,7 @@ pane per running worker on the right, tiled into a grid that adds columns as the
 
 Inside tmux: click a pane to focus it and type to that worker; Ctrl-b z zooms a pane;
 Ctrl-b d detaches (everything keeps running); window 1 shows the dispatcher log.
-The status bar shows "◉ reviews open: N  [next] [all] [topic X·k]", always on (./review).
+The status bar shows the Now bundle's progress and "◉ reviews open: N  [next] [all] [topic X·k]", always on (./review).
 """
 import math, os, subprocess, sys
 from pathlib import Path
@@ -111,7 +111,7 @@ def layout():
 
 def review_bar():  # "◉ reviews open: 3  [next] [all] [topic TREE·2]" on the right of the status bar (see ./review)
     rv = str(ROOT / "review")
-    for opt in [("status-interval", "5"), ("status-right-length", "90"), ("status-right", f"#({rv} bar)")]:
+    for opt in [("status-interval", "5"), ("status-right-length", "130"), ("status-right", f"#({rv} bar)")]:
         tmux("set", "-t", SESSION, *opt)
     # Clicks on our ranges go to ./review; anything else keeps tmux's default (select the clicked window).
     tmux("bind", "-n", "MouseDown1Status", "if", "-F", "#{m/r:^rv_,#{mouse_status_range}}",

@@ -4,7 +4,7 @@ title: Idea: an earned premium currency (trophies?) that buys biomes and other e
 status: todo
 deps: 
 area: progression
-parent: 
+parent: world
 human: true
 owner: 
 since: 

@@ -4,7 +4,7 @@ title: Frozen building card: one line saying it's from a dropped theme (why ther
 status: todo
 deps: TREE3, THEME11
 area: progression
-parent: 0.8
+parent: tree
 human: true
 owner: worker-TREE19
 since: 2026-11-30T14:30:24

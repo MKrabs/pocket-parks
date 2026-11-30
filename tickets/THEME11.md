@@ -4,7 +4,7 @@ title: Owner: rethink themes in a park, including dropping a theme (frozen build
 status: todo
 deps:
 area: themes
-parent: 0.8
+parent: themes
 human: true
 ---
 ## Goal

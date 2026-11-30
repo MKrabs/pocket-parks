@@ -4,7 +4,7 @@ title: Cinema grows around its theme: cinema types (70mm, IMAX, small studio), a
 status: todo
 deps: 
 area: themes
-parent: 0.8
+parent: themes
 human: true
 ---
 ## Goal

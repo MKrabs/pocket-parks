@@ -4,7 +4,7 @@ title: Owner: tier 3 signature per theme (hotel + monorail, live events, ...)
 status: todo
 deps: TREE3
 area: decision
-parent: 0.8
+parent: themes
 human: true
 owner: 
 since: 

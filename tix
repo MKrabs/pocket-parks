@@ -3,7 +3,9 @@
 
 Lifecycle:  todo -> doing (claimed by an agent) -> review -> done (human approves)
             any -> blocked (needs a human), review -> todo (rejected)
-A ticket is READY when status=todo, all deps are done, and human is not true.
+A ticket is READY when status=todo, all deps are done, human is not true, and its parent is the bundle in
+BUNDLES.md → Now (one bundle at a time; no file = no bundle filter, no Now bundle = nothing ready).
+BUNDLES.md sections: ## Now / ## Next / ## Later / ## Inbox / ## Shipped, each a list of "- key — text" lines.
 Backpressure: claim refuses when `doing` >= WIP_LIMIT or `review` >= REVIEW_LIMIT.
 """
 import fcntl, os, shutil, subprocess, sys, time
@@ -34,12 +36,59 @@ def save(meta, body):
 
 
 def all_tickets():
-    return {m["id"]: (m, b) for m, b in (load(p) for p in sorted(ROOT.glob("*.md")))}
+    return {m["id"]: (m, b) for m, b in (load(p) for p in sorted(ROOT.glob("*.md")) if p != BUNDLES)}
 
 
-def is_ready(m, ts):
-    return (m["status"] == "todo" and m.get("human") != "true"
+BUNDLES = ROOT / "BUNDLES.md"
+SECTIONS = ["now", "next", "later", "inbox", "shipped"]
+
+
+def bundles():
+    """{section: [line without "- "]}, plus "" for the text before the first section. {} if there is no file."""
+    if not BUNDLES.exists():
+        return {}
+    out, sec = {"": []}, ""
+    for line in BUNDLES.read_text().splitlines():
+        if line.startswith("## ") and line[3:].strip().lower() in SECTIONS:
+            sec = line[3:].strip().lower()
+            out[sec] = []
+        elif sec and line.startswith("- "):
+            out[sec].append(line[2:])
+        elif not sec:
+            out[""].append(line)
+    return out
+
+
+def write_bundles(b):
+    text = "\n".join(b.get("", [])).rstrip() + "\n"
+    for sec in SECTIONS:
+        text += f"\n## {sec.title()}\n" + "".join(f"- {line}\n" for line in b.get(sec, []))
+    BUNDLES.write_text(text)
+
+
+def key(line):
+    return line.split()[0]
+
+
+def active(b=None):
+    b = bundles() if b is None else b
+    return key(b["now"][0]) if b.get("now") else None
+
+
+def in_bundle(m, b):
+    return not b or m.get("parent") == active(b)
+
+
+def is_ready(m, ts, b=None):
+    return (m["status"] == "todo" and m.get("human") != "true" and in_bundle(m, bundles() if b is None else b)
             and all(ts.get(d, ({"status": "?"},))[0]["status"] == "done" for d in m["deps"]))
+
+
+def progress(ts, k):
+    mine = [m for m, _ in ts.values() if m.get("parent") == k]
+    done = sum(m["status"] == "done" for m in mine)
+    bar = "▓" * done + "░" * (len(mine) - done)
+    return done, len(mine), bar, sum(m["status"] == "review" for m in mine)
 
 
 def log(msg):
@@ -63,18 +112,70 @@ def ago(since):
 
 
 def board():
-    ts = all_tickets()
+    ts, b = all_tickets(), bundles()
     width = shutil.get_terminal_size((120, 40)).columns
-    counts = {s: sum(m["status"] == s for m, _ in ts.values()) for s in ORDER}
-    print(f"WIP {counts['doing']}/{WIP_LIMIT}  review {counts['review']}/{REVIEW_LIMIT}  "
-          f"blocked {counts['blocked']}  todo {counts['todo']}  done {counts['done']}\n")
+    cut = lambda s: print(s[:width])
+    k = active(b)
+    if b:
+        if k:
+            title, _, when = b["now"][0].partition(" Done when: ")
+            done, n, bar, rev = progress(ts, k)
+            cut(f"▶ NOW  {title}   {bar} {done}/{n}" + (f"  review: {rev}" if rev else ""))
+            if when:
+                cut(f"       done when: {when}")
+        else:
+            cut("▶ NOW  (no bundle: nothing gets built until one moves into Now)")
+        print()
+    shown = [(m, x) for m, x in ts.values() if in_bundle(m, b) and (k or not b)]
     wide = width >= 90  # area column only when there is room (the wall's left pane is narrow)
-    print(f"{'ID':<7}{'STATUS':<9}{'':<7}" + (f"{'AREA':<12}" if wide else "") + f"{'FOR':<7}TITLE")
-    for m, _ in sorted(ts.values(), key=lambda t: (ORDER.index(t[0]["status"]), not is_ready(t[0], ts), t[0]["id"])):
-        flag = "READY" if is_ready(m, ts) else "HUMAN" if m.get("human") == "true" and m["status"] == "todo" else ""
-        line = (f"{m['id']:<7}{m['status']:<9}{flag:<7}" + (f"{m.get('area', ''):<12}" if wide else "")
-                + f"{ago(m.get('since')):<7}{m['title']}")
-        print(line[:width])
+    if shown:
+        print(f"{'ID':<7}{'STATUS':<9}{'':<7}" + (f"{'AREA':<12}" if wide else "") + f"{'FOR':<7}TITLE")
+    for m, _ in sorted(shown, key=lambda t: (ORDER.index(t[0]["status"]), not is_ready(t[0], ts, b), t[0]["id"])):
+        flag = "READY" if is_ready(m, ts, b) else "HUMAN" if m.get("human") == "true" and m["status"] == "todo" else ""
+        cut(f"{m['id']:<7}{m['status']:<9}{flag:<7}" + (f"{m.get('area', ''):<12}" if wide else "")
+            + f"{ago(m.get('since')):<7}{m['title']}")
+    if not b:
+        return
+    print()
+    for sec in ("next", "later"):
+        for line in b.get(sec, []):
+            n = progress(ts, key(line))[1]
+            cut(f"  {sec.upper():<6}{line.partition(' Done when: ')[0]}" + (f"  ({n} tickets)" if n else ""))
+    if b.get("inbox"):
+        cut(f"  INBOX {len(b['inbox'])} to sort")
+    keys = {key(line) for sec in ("now", "next", "later") for line in b.get(sec, [])}
+    loose = [m["id"] for m, _ in ts.values() if m["status"] != "done" and m.get("parent") not in keys | {"inbox"}]
+    if loose:
+        cut(f"  LOOSE {' '.join(loose)}  (open, in no bundle)")
+    if b.get("shipped"):
+        cut(f"\n  SHIPPED  " + " · ".join(line.split(" (")[0].partition(" — ")[2] or line for line in b["shipped"][:4]))
+
+
+@locked
+def close():
+    """The Now bundle is done: open tickets go to the inbox, the bundle to Shipped, the first Next moves up."""
+    b, ts = bundles(), all_tickets()
+    k = active(b)
+    if not k:
+        return print("no bundle in Now") or 1
+    mine = [(m, x) for m, x in ts.values() if m.get("parent") == k]
+    busy = [m["id"] for m, _ in mine if m["status"] in ("doing", "review")]
+    if busy:
+        return print(f"still in progress: {' '.join(busy)} (approve, reject or release first)") or 1
+    left = [(m, x) for m, x in mine if m["status"] != "done"]
+    for m, x in left:
+        m["parent"] = "inbox"
+        save(m, x)
+        b.setdefault("inbox", []).append(f"{m['id']} {m['title']} (left over from {k})")
+    title = b["now"].pop(0).partition(" Done when: ")[0].rstrip(". ")
+    b["shipped"] = [f"{title} ({datetime.now():%Y-%m-%d}, {len(mine) - len(left)} tickets)"] + b.get("shipped", [])
+    if b.get("next"):
+        b["now"].append(b["next"].pop(0))
+    write_bundles(b)
+    log(f"bundle {k} closed: {len(mine) - len(left)} done, {len(left)} to the inbox; now: {active(b) or 'nothing'}")
+    print(f"🎉 shipped {title}" + (f"\n{len(left)} open tickets moved to the inbox" if left else "")
+          + f"\nnow: {b['now'][0].partition(' Done when: ')[0] if b.get('now') else 'nothing (move a bundle into Now)'}")
+    return 0
 
 
 @locked
@@ -86,7 +187,8 @@ def claim(agent, want=None):
         return print(f"BACKPRESSURE: WIP {doing}/{WIP_LIMIT}") or 2
     if review >= REVIEW_LIMIT:
         return print(f"BACKPRESSURE: review queue {review}/{REVIEW_LIMIT}, waiting for a human") or 2
-    ready = [i for i, (m, _) in ts.items() if is_ready(m, ts) and (want in (None, i))]
+    b = bundles()
+    ready = [i for i, (m, _) in ts.items() if is_ready(m, ts, b) and (want in (None, i))]
     if not ready:
         return print("NOTHING READY") or 1
     m, b = ts[ready[0]]
@@ -146,6 +248,14 @@ def main(argv):
     if cmd == "ready":
         ts = all_tickets()
         return print("\n".join(i for i, (m, _) in ts.items() if is_ready(m, ts))) or 0
+    if cmd == "close":
+        return close()
+    if cmd == "progress":  # one line for the wall's status bar
+        k = active()
+        if k:
+            done, n, bar, _ = progress(all_tickets(), k)
+            print(f"▶ {k} {bar} {done}/{n}")
+        return 0
     if cmd == "pending":  # waiting on the owner: review + blocked, oldest first (./review)
         ts = sorted((m for m, _ in all_tickets().values() if m["status"] in ("review", "blocked")),
                     key=lambda m: m.get("since", ""))
@@ -165,7 +275,7 @@ def main(argv):
     if cmd in cmds:
         return move(a[0], *cmds[cmd], note)
     print(__doc__ + "\nusage: tix [board [-w] | ready | pending | claim AGENT [ID] | status ID | "
-          "submit|approve|reject|release|block|unblock|done ID [note]]")
+          "submit|approve|reject|release|block|unblock|done ID [note] | close | progress]")
     return 1
 
 

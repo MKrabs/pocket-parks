@@ -27,4 +27,22 @@ assert tix.claim("w3") == 1, "C waits for human gate G"
 assert tix.main(["submit", "B"]) == 1, "illegal transition"
 tix.main(["done", "G"])
 assert tix.claim("w3") == 0 and "body" in Path(d, "C.md").read_text()
+
+# bundles: only the Now bundle's tickets are ready; close ships it, moves leftovers to the inbox, promotes Next
+for i in "A B C G".split():
+    Path(d, f"{i}.md").unlink()
+def tb(id, parent, status="todo"):
+    Path(d, f"{id}.md").write_text(f"---\nid: {id}\ntitle: {id}\nstatus: {status}\ndeps:\nparent: {parent}\n---\nbody\n")
+tb("X1", "x"); tb("X2", "x", "done"); tb("Y1", "y")
+Path(d, "BUNDLES.md").write_text("# Bundles\n\n## Now\n- x — Ex. Done when: it works\n\n## Next\n- y — Why\n")
+assert "BUNDLES" not in tix.all_tickets()
+assert tix.main(["ready"]) == 0 and [i for i, (m, _) in tix.all_tickets().items() if tix.is_ready(m, tix.all_tickets())] == ["X1"]
+tix.claim("w")
+assert tix.close() == 1, "close refuses while a ticket is doing"
+tix.main(["release", "X1"])
+assert tix.close() == 0
+b = tix.bundles()
+assert tix.active(b) == "y" and b["shipped"][0].startswith("x — Ex (") and "X1" in b["inbox"][0]
+assert tix.load(Path(d, "X1.md"))[0]["parent"] == "inbox" and "# Bundles" in Path(d, "BUNDLES.md").read_text()
+assert tix.claim("w") == 0 and tix.load(Path(d, "Y1.md"))[0]["status"] == "doing"
 print("ok")

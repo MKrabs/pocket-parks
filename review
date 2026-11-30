@@ -7,7 +7,7 @@
                      and everything related to it (see topics()). Left pane = the ticket card, right pane = a live reviewer agent that
                      summarises, opens the demo, asks you its questions, then approves/rejects/unblocks.
                      When the ticket's status changes the pane closes and the next ticket comes up.
-  ./review bar       the status-bar text the wall shows: "◉ reviews open: 3  [next] [all] [topic TREE·2]"
+  ./review bar       the status-bar text the wall shows: "▶ fixes ▓▓░░ 2/4   ◉ reviews open: 3  [next] [all] [topic TREE·2]"
   ./review test      self-check of the bar logic
 
 In the card pane: s = skip this ticket for now, q = stop reviewing.
@@ -69,7 +69,8 @@ def bar():
     if "review" in tmux("list-windows", "-t", SESSION, "-F", "#{window_name}").split():
         return print("#[bold]◉ reviewing#[nobold] ")
     ids = tix("pending").split()
-    print(banner(ids, topics(ids, texts()) if ids else []))
+    prog = tix("progress")  # the Now bundle's bar, e.g. "▶ fixes ▓▓░░░ 2/5"
+    print((f"#[bold]{prog}#[nobold]   " if prog else "") + banner(ids, topics(ids, texts()) if ids else []))
 
 
 def start(mode="all"):
