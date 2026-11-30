@@ -152,6 +152,7 @@ func _init() -> void:
 	sim.tree.note_level(3)
 	sim.tree.opened.append("park")
 	ok(sim.tree.claim("park_lv2") and sim.tree.points == 1, "a node bought before the save")
+	Buildings.use("park")  # parks save in the neutral pack now; a theme save would be migrated into the tree (TREE3)
 	var d := SaveGame.from_text(SaveGame.to_text(SaveGame.pack(m, sim, 2, [])))
 	var m2 := ParkMap.new()
 	var back := SaveGame.restore(d, m2)

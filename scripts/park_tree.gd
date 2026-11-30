@@ -407,6 +407,29 @@ func drop_theme(t: String) -> void:
 	if not t in dropped:
 		dropped.append(t)
 
+## An old save's theme (from before the tree) becomes its first theme, with its 1-✦ buy nodes (the old tier 1) owned.
+## Counted as ✦ spent, so dropping it later refunds them like any other theme.
+func adopt(t: String) -> void:
+	if not theme(t) or not themes().is_empty() or t in dropped:
+		return
+	opened.append(t)
+	for id: String in nodes():  # DATA order: a parent comes before its children
+		var d := node(id)
+		if d["chapter"] == t and d["kind"] == "buy" and d["points"] == 1 and d["money"] == 0 and d["after"].is_empty():
+			points += 1
+			claim(id)
+
+## The build bar: the neutral park pack, then what the claimed nodes build (a dropped theme's are no longer claimed).
+func bar_ids() -> Array:
+	var out: Array = Buildings.themes()["park"].keys()
+	for id: String in claimed:
+		for g: Dictionary in node(id)["gets"]:
+			if g["type"] == "build":
+				for b: String in g["ids"]:
+					if not b in out:
+						out.append(b)
+	return out
+
 ## A capability's value (building_level, sheds, specialties, plots, variants, visit) from the claimed nodes.
 func cap(key: String) -> int:
 	var v: int = BASE.get(key, 0)

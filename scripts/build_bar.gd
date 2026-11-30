@@ -172,6 +172,11 @@ func _ready() -> void:
 	bar.grow_vertical = Control.GROW_DIRECTION_BEGIN
 	fill()
 
+## The building ids on offer: the neutral pack plus the park tree's owned nodes. Another active theme (the T debug key,
+## the finished test zoo) shows that whole pack instead.
+func items() -> Array:
+	return map.tree.bar_ids() if Buildings.active == "park" and map and map.tree else Buildings.ids()
+
 ## (Re)build the items for the active theme, none pressed (Select mode).
 func fill() -> void:
 	for c in row.get_children():
@@ -179,7 +184,8 @@ func fill() -> void:
 		c.queue_free()
 	var group := ButtonGroup.new()
 	group.allow_unpress = true
-	var ids: Array = Buildings.ids() + stolen.filter(func(s: String) -> bool: return not s in Buildings.ids())
+	var ids: Array = items()
+	ids += stolen.filter(func(s: String) -> bool: return not s in ids)
 	for id: String in ids:
 		if Buildings.family(id)[0] != id and Buildings.family(id)[0] in ids:
 			continue  # one button per family: the smallest variant's

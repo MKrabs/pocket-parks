@@ -358,7 +358,7 @@ func _building() -> void:
 			b.queue_redraw()
 
 	var cost := map.upgrade_cost(origin)
-	upgrade.visible = Buildings.upgradable(id) and j.is_empty()
+	upgrade.visible = Buildings.upgradable(id) and j.is_empty() and not map.frozen(id)
 	upgrade.disabled = not map.can_upgrade(origin)
 	if cost < 0:
 		upgrade.text = "Upgrade · max level"

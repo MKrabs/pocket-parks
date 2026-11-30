@@ -14,18 +14,17 @@ const LIST := [
 		"line": "All tidy, I think. Shall we open the gate?"},
 	{"text": "Plant a tree beside a path", "money": 50,
 		"line": "Here they come! A tree by the path makes a stroll sweeter. Press C to see the charm."},
-	{"text": "Choose your direction", "xp": 30,
-		"line": "This park could become anything. What do you dream of?"},
+	{"text": "Open the park tree", "xp": 30,
+		"line": "Everything to come is in your park tree. Click the ✦ by your park's name, or press P."},
 ]
 const FAREWELL := "It's yours now."
 const WARNING := "Some guests aren't who they seem. A guard helps."
 const ACTORS_DAY := 3  # a new park gets only honest guests before this day
-# Theme pack -> [shown name, one of its buildings for the picker].
+# Theme pack -> [shown name, one of its buildings].
 const DIRECTIONS := {"zoo": ["Zoo", "zoo_gate"], "amusement": ["Amusement park", "amu_wheel"],
 	"conference": ["Conference", "conf_stage"], "festival": ["Food festival", "fest_truck"], "cinema": ["Cinema park", "cin_big"]}
 
 var step := 0  # index into LIST of the current goal; LIST.size() = all done
-var direction := ""  # the theme picked in goal 6
 var fresh := false  # started as a new park (run-down start); old saves and the finished test park are not
 var warned := false  # the caretaker has said WARNING
 
@@ -44,7 +43,7 @@ func done(i: int, map: ParkMap, sim: ParkSim) -> bool:
 		2: return sim._targets.any(func(t: Dictionary) -> bool: return t["role"] == "shop")  # built, on a path
 		3: return sim.open
 		4: return _decor_by_path(map)
-		5: return direction != ""
+		5: return sim.tree.facts.has("book")  # TreeScreen.open() notes it
 	return true
 
 ## The current goal is met: pay its reward into the sim and move on. True if it did.
@@ -56,11 +55,6 @@ func check(map: ParkMap, sim: ParkSim) -> bool:
 	step += 1
 	return true
 
-## Goal 6: switch the build bar to `theme`; what's built stays.
-func choose(theme: String) -> void:
-	Buildings.use(theme)
-	direction = theme
-
 ## Skip: every goal counts as done, no rewards. The park opens (nobody could open it otherwise).
 func skip(sim: ParkSim) -> void:
 	step = LIST.size()
@@ -70,13 +64,12 @@ func reward_text(i: int) -> String:
 	return "$%d" % LIST[i]["money"] if LIST[i].has("money") else "%d XP" % LIST[i]["xp"]
 
 func state() -> Dictionary:
-	return {"step": step, "direction": direction, "fresh": fresh, "warned": warned}
+	return {"step": step, "fresh": fresh, "warned": warned}
 
 ## From a saved state; a save without one (from before the goals) has them all done.
 static func of(d: Dictionary) -> Goals:
 	var g := Goals.new()
 	g.step = int(d.get("step", LIST.size()))
-	g.direction = str(d.get("direction", ""))
 	g.fresh = d.get("fresh", false) == true
 	g.warned = d.get("warned", false) == true
 	return g

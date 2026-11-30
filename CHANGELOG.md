@@ -7,6 +7,11 @@ and the game shows the latest entry in its "What's new" card.
 ## [Unreleased]
 
 ### Changed
+- **Themes add to your build bar instead of replacing it:** the bar always has the basic park buildings, plus what
+  you've unlocked in the park tree for your themes (up to two). Drop a theme and its buildings keep working, but you
+  can't build or upgrade more of them. The last first-start goal is now "Open the park tree" (the theme picker went
+  away: themes come from the tree). Parks saved in a theme keep it as their first theme, with its first buildings
+  unlocked.
 - **Branch out** (opens your second theme) now sits deeper in your first theme: it comes after the
   second big building on the main line (the Wall Habitat in the zoo), 4 ✦ in.
 - **Cinema's Branch out can now be finished:** it asks for 3 attractions (screen rooms count again) instead of
