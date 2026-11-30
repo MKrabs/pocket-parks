@@ -190,6 +190,10 @@ func _ready() -> void:
 			card.close())
 	bar.hire.connect(func(kind: String) -> void: sim.hire(kind))
 	bar.map = zoo.map
+	bar.beginner = not goals.finished()
+	bar.unlock.connect(func(id: String) -> void:
+		if not visiting:
+			tree_screen.open_on(id))
 	add_child(bar)
 	card.sim = sim
 	card.map = zoo.map
@@ -394,6 +398,8 @@ func _goal_changed() -> void:
 	save()
 	if goals.finished():
 		_keeper_says(Goals.FAREWELL)
+		bar.beginner = false
+		bar.fill()  # everything else appears
 
 ## The caretaker steps out by the gate (if gone), says `line` and leaves once the goals are done.
 func _keeper_says(line: String) -> void:

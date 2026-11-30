@@ -6,6 +6,7 @@ extends RefCounted
 
 const MAX_THEMES := 2
 const MAX_PINS := 3  # nodes followed under the park name
+const CH1_BUILDS := ["park_gate", "park_path", "park_cart", "park_tree"]  # what ch. 1 asks for: a beginner's bar
 # cap(key) before any node raises it.
 const BASE := {"building_level": 1, "sheds": 1, "specialties": 0, "plots": 0, "variants": 0, "visit": 0}
 const TITLES := {"start": "A fresh start", "park": "Your park"}  # theme chapters: Goals.DIRECTIONS[t][0]
@@ -425,8 +426,10 @@ func adopt(t: String) -> void:
 			claim(id)
 
 ## The build bar: the neutral park pack, then what the claimed nodes build (a dropped theme's are no longer claimed).
-func bar_ids() -> Array:
-	var out: Array = Buildings.themes()["park"].keys()
+## A `beginner` (ch. 1 not done) gets only CH1_BUILDS and the `owned` ids of the neutral pack.
+func bar_ids(beginner := false, owned: Array = []) -> Array:
+	var out: Array = Buildings.themes()["park"].keys().filter(func(b: String) -> bool:
+		return not beginner or b in CH1_BUILDS or b in owned)
 	for id: String in claimed:
 		for g: Dictionary in node(id)["gets"]:
 			if g["type"] == "build":
@@ -434,6 +437,14 @@ func bar_ids() -> Array:
 					if not b in out:
 						out.append(b)
 	return out
+
+## The first unclaimed node (DATA order) that gets cap `key` to at least `n`, or builds `id`. "" = none.
+func unlocker(key: String, n := 0, id := "") -> String:
+	for nid: String in nodes():
+		if not nid in claimed and node(nid)["gets"].any(func(g: Dictionary) -> bool:
+				return (g["type"] == "cap" and g["key"] == key and g["n"] >= n) or (g["type"] == "build" and id in g["ids"])):
+			return nid
+	return ""
 
 func _init() -> void:
 	auto_pin()

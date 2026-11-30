@@ -4,6 +4,7 @@ extends CanvasLayer
 
 signal picked(id: String)  # "" = back to Select (the pressed item was clicked again)
 signal hire(kind: String)
+signal unlock(node: String)  # a locked item was clicked: the park tree node that unlocks it
 
 const RADIUS := 14
 const TABS := {"Paths": ["entrance", "path"], "Attractions": ["attraction"], "Shops": ["shop"], "Decor": ["decor"], "Staff": ["staff"]}
@@ -23,6 +24,7 @@ var handle := Control.new()
 var pin: Button
 var shown := true
 var pinned := false  # saved with the park (main.gd)
+var beginner := false  # ch. 1 not done (main.gd): only its builds, no hires, and the bar stays up
 var placing := false  # an item is picked: a placement ghost is out
 var _away := 0.0
 var _visited := true  # the mouse came to the bar since it opened (one opened with B waits for it)
@@ -47,7 +49,7 @@ func step(delta: float, mouse: Vector2, screen_h: float) -> void:
 		set_shown(true)
 	_was_near = near
 	_visited = _visited or near or busy()
-	_away = 0.0 if near or busy() or pinned or not _visited else _away + delta
+	_away = 0.0 if near or busy() or pinned or beginner or not _visited else _away + delta
 	if shown and _away >= HIDE_AFTER:
 		set_shown(false)
 
@@ -72,20 +74,38 @@ func set_shown(on: bool) -> void:
 func _process(delta: float) -> void:
 	step(delta, get_viewport().get_mouse_position(), get_viewport().get_visible_rect().size.y)
 	handle.position = panel.position + Vector2((panel.size.x - HANDLE.x) / 2, 2 - HANDLE.y)
-	# Shed items, fence styles and size variants wait for the park level: greyed, with the level that unlocks them.
+	# Locked items (sheds, fence styles, size variants, specialist-only builds nobody can do): greyed, saying why.
 	if not map:
 		return
 	for b: Button in row.get_children():
 		var id: String = b.get_meta("id")
 		if id == "":
 			continue
-		var why := shed_text(map.shed_needs(id))
-		var text := why.replace(" in ", "\nin ")
-		if map.opens_at(id) > 0:  # keep the name: a stepped-to fence or size says which one waits
-			why = "Unlocks in the park tree"
-			text = "%s\n%s" % [Buildings.get_def(id)["name"], why]
+		var l := lock(map, id)
+		var why: String = l[0]
+		var text := why.replace(" in ", "\nin ") if map.shed_needs(id) != 0 \
+			else "%s\n%s" % [Buildings.get_def(id)["name"], why]  # keep the name: a stepped-to size says which one waits
 		b.disabled = why != ""
 		b.text = text if why != "" else b.get_meta("text")
+		b.tooltip_text = why + ("\nClick to see it in the park tree" if l[1] != "" else "") if why != "" else b.get_meta("tip")
+		b.set_meta("unlock", l[1])
+
+## Why item `id` can't be built now ("" = it can) and the park tree node that would unlock it ("" = none).
+static func lock(m: ParkMap, id: String) -> Array:
+	var t := m.tree
+	var needs := m.shed_needs(id)
+	if needs != 0:
+		return [shed_text(needs), t.unlocker("sheds", m.cap("sheds") + 1) if t and needs > 0 else ""]
+	if m.opens_at(id) > 0:
+		var by := t.unlocker("", 0, id) if t else ""
+		return ["Unlocks in the park tree", by if by != "" or not t else t.unlocker("variants", Buildings.family(id).find(id))]
+	var need := Specialties.required(id)
+	if need != "" and not m.specialties.values().any(func(s: Array) -> bool: return need in s):
+		var why := "Needs a %s builder" % Specialties.ALL[need]["name"]
+		if m.cap("specialties") == 0:
+			return [why + "\nSpecialties unlock in the park tree", t.unlocker("specialties", 1) if t else ""]
+		return [why + "\nPick it at a builder shed", ""]
+	return ["", ""]
 
 static func box(c: Color, radius: int = RADIUS) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()
@@ -175,7 +195,7 @@ func _ready() -> void:
 ## The building ids on offer: the neutral pack plus the park tree's owned nodes. Another active theme (the T debug key,
 ## the finished test zoo) shows that whole pack instead.
 func items() -> Array:
-	return map.tree.bar_ids() if Buildings.active == "park" and map and map.tree else Buildings.ids()
+	return map.tree.bar_ids(beginner, map.buildings.values()) if Buildings.active == "park" and map and map.tree else Buildings.ids()
 
 ## (Re)build the items for the active theme, none pressed (Select mode).
 func fill() -> void:
@@ -190,7 +210,7 @@ func fill() -> void:
 		if Buildings.family(id)[0] != id and Buildings.family(id)[0] in ids:
 			continue  # one button per family: the smallest variant's
 		row.add_child(button(label(id), id, group))
-	for kind: String in ParkSim.STAFF:
+	for kind: String in [] if beginner else ParkSim.STAFF:
 		var h := Hud._button("Hire %s\n$%d" % [kind, ParkSim.STAFF[kind]["hire"]], hire.emit.bind(kind))
 		h.custom_minimum_size = Vector2(96, 0)
 		h.set_meta("id", "")
@@ -302,6 +322,12 @@ func button(text: String, id: String, group: ButtonGroup) -> Button:
 		g.draw.connect(func() -> void: Specialties.glyph(g, Vector2(-5, 5), need, 8.0))
 		b.add_child(g)
 		b.tooltip_text = "Needs a %s builder" % Specialties.ALL[need]["name"]
+	b.set_meta("tip", b.tooltip_text)
+	b.set_meta("unlock", "")
+	b.gui_input.connect(func(e: InputEvent) -> void:  # a disabled button still gets input: a locked item leads to the tree
+		if b.disabled and b.get_meta("unlock") != "" and e is InputEventMouseButton and e.pressed \
+				and e.button_index == MOUSE_BUTTON_LEFT:
+			unlock.emit(b.get_meta("unlock")))
 	b.toggled.connect(func(on: bool) -> void:
 		if on:
 			picked.emit(b.get_meta("id"))
