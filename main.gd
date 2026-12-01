@@ -570,6 +570,7 @@ func _enter_visit(title: String) -> void:
 	add_child(_visit_zoo)
 	add_child(_visit_walkers)
 	visiting = true
+	sim.tree.add("visited", 1)  # bot parks count: "Visit a park" is doable alone
 	_ban_told = false
 	_struck = false
 	_walking_out = false
@@ -601,11 +602,14 @@ func send(kind: String) -> bool:
 	if not visiting or sim.money < Visit.PRICES[kind] or not VisitPanel.can_send(_inside()):
 		return false
 	if live:
-		return net.send_person(kind)
-	var v: Dictionary = visits[0]
-	if not v["sim"].send_paid(kind, Visit.ME, ParkLevel.of(sim.xp)):
-		return false
-	_collect(v)
+		if not net.send_person(kind):
+			return false
+	else:
+		var v: Dictionary = visits[0]
+		if not v["sim"].send_paid(kind, Visit.ME, ParkLevel.of(sim.xp)):
+			return false
+		_collect(v)
+	sim.tree.add("sent", 1)  # anyone sent counts; ponytail: a live host refusing it at our limit still counted
 	return true
 
 ## What we have inside the park on screen, with our send limit there.

@@ -101,6 +101,7 @@ var charged: Dictionary = {}        # sender -> send prices it paid through send
 var sender_levels: Dictionary = {}  # sender -> its park level, as told in hello and each send
 var cash_events: Array = []         # guest payments: {tick, origin (gate or shop), amount}; for the money floats
 var strolls: Array = []             # stroll verdicts on arrival: {tick, pos, stroll}; for the ♥ / ~ marks
+var lovely_today := 0               # lovely strolls since the morning (the tree's "strolls" mission)
 var arrests: Array = []             # {tick, pos (cell), guard (staff index, -1 = accused), amount, wrongful, kind + origin (caught only)}
 var _gate: Array = []               # [kind, sender] waiting to enter
 var jobs: Array[Dictionary] = []     # sites: {origin, id, level (being built), left, total (work ticks), paid, builder ("" = waiting)}
@@ -181,6 +182,7 @@ func new_day() -> void:
 	today.clear()
 	served = 0
 	spawned = 0
+	lovely_today = 0
 	_gone = 0
 	_gone_mood = 0.0
 	_wages = 0
@@ -360,6 +362,7 @@ func _judge_stroll(g: Dictionary) -> void:
 	var avg: float = g["walk_charm"] / g["walk_tiles"] if g["walk_tiles"] > 0 else 0.0
 	g["stroll"] = "" if g["walk_tiles"] < STROLL_MIN else "lovely" if avg >= LOVELY else "dull" if avg <= DULL else ""
 	g["mood"] += STROLL_MOOD if g["stroll"] == "lovely" else -STROLL_MOOD if g["stroll"] == "dull" else 0.0
+	lovely_today += 1 if g["stroll"] == "lovely" else 0
 	if g["stroll"] != "":
 		strolls.append({"tick": tick, "pos": g["pos"], "stroll": g["stroll"]})
 	g["walk_tiles"] = 0
@@ -399,6 +402,8 @@ func step() -> void:
 			_wages += stat(s, "wage")
 		money -= _wages
 		tree.note_day(day_report()["happiness"])
+		tree.note("strolls", lovely_today)
+		tree.note("guests_day", spawned)
 
 ## Let guests in (docs/design/game.md → First start: goal 4, Open the gate).
 func open_park() -> void:
@@ -422,6 +427,8 @@ func hire(kind: String) -> bool:
 	money -= STAFF[kind]["hire"]
 	staff.append(_walker(kind))
 	staff[-1]["level"] = 1
+	if kind == "guard":
+		tree.add("hired", 1)  # "Hire a guard": guards only
 	return true
 
 ## A staff member's number for its level (see STAFF).
@@ -849,6 +856,7 @@ func _arrest(g: Dictionary, guard := -1) -> Dictionary:
 	var fine: int = BASE_FINE[g["kind"]] * g["crimes"]
 	tree.caught = tree.caught or (g["sender"] != "" and not g["sender"] in bots)  # only real players count
 	money += fine + g["loot"]
+	tree.add("fines", fine)
 	arrests.append({"tick": tick, "pos": g["pos"], "guard": guard, "amount": fine + g["loot"], "wrongful": false, "kind": g["kind"],
 		"origin": g["event"].get("origin")})
 	if g["sender"] != "":

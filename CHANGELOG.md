@@ -6,6 +6,10 @@ and the game shows the latest entry in its "What's new" card.
 
 ## [Unreleased]
 
+### Fixed
+- Six park tree missions can now be finished: Hire a guard, 10 lovely strolls in a day, 200 guests in a day,
+  $500 in fines, Visit a park (bot parks count) and Send 5 guests.
+
 ### Changed
 - **Themes add to your build bar instead of replacing it:** the bar always has the basic park buildings, plus what
   you've unlocked in the park tree for your themes (up to two). Drop a theme and its buildings keep working, but you

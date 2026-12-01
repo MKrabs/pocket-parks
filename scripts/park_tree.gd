@@ -485,6 +485,10 @@ func note_level(lv: int) -> void:
 func note(kind: String, v: float) -> void:
 	facts[kind] = maxf(facts.get(kind, 0.0), v)
 
+## A running-total fact grew by `n` (hires, fines, visits, sends).
+func add(kind: String, n: float) -> void:
+	facts[kind] = facts.get(kind, 0.0) + n
+
 ## A park day ended with this average guest mood.
 func note_day(mood: float) -> void:
 	note("mood_day", mood)
