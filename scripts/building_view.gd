@@ -49,7 +49,7 @@ var tint := Color(Palette.INK, 0.0):  # charm view: every part drawn in this col
 		if t != tint:
 			tint = t
 			queue_redraw()
-var stalled := false:  # a site nobody can build: its ring morphs into a warning triangle
+var stalled := false:  # a site nobody can build: a coral sign inside its ring morphs into a warning triangle
 	set(s):
 		stalled = s
 		if ring:

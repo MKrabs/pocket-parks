@@ -55,6 +55,16 @@ func _initialize() -> void:
 	# The stalled ring loops circle -> triangle -> circle.
 	ok(SiteRing.morph(0.0) == 0.0 and SiteRing.morph(SiteRing.PERIOD / 2) == 1.0, "morph: circle, then triangle")
 	ok(SiteRing.morph(SiteRing.PERIOD) == 0.0, "morph: back to the circle")
-	ok(is_equal_approx(SiteRing.point(0.0, 0.0).length(), SiteRing.R), "m=0: on the circle")
-	ok(SiteRing.point(0.0, 1.0).y < -SiteRing.R and SiteRing.point(PI, 1.0).y < SiteRing.R, "m=1: apex up, flat bottom")
+	var dot := SiteRing.sign_points(0.0)
+	ok(Array(dot).all(func(p: Vector2) -> bool: return is_equal_approx(p.length(), SiteRing.SIGN)), "m=0: the sign is a circle")
+	var tri := SiteRing.sign_points(1.0)
+	var top := INF
+	var bottom := -INF
+	for p in tri:
+		top = minf(top, p.y)
+		bottom = maxf(bottom, p.y)
+	var low := Array(tri).filter(func(p: Vector2) -> bool: return p.y > bottom - 0.3).map(func(p: Vector2) -> float: return p.x)
+	ok(top < -SiteRing.SIGN * 0.8, "m=1: apex up")
+	ok(low.max() - low.min() > SiteRing.SIGN, "m=1: flat bottom")
+	ok(maxf(-top, bottom) < SiteRing.R - 1.75, "the sign stays inside the ring")
 	done()
