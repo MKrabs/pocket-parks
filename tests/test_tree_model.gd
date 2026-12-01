@@ -136,8 +136,8 @@ func _init() -> void:
 	var gsim := ParkSim.new(gm, 1)
 	gsim.open = false
 	gt.update(gm, gsim)
-	ok(gt.state_of("start_gate") == "claimable" and gt.quests.has("start_path/0") and gt.quests.has("start_snack/0"),
-		"a working gate, a path to a stall, a snack cart: the first three goals are met")
+	ok(gt.state_of("start_gate") == "claimable", "a working gate: the first goal is met")
+	ok(not gt.quests.has("start_path/0") and not gt.quests.has("start_snack/0"), "locked goals don't count what's there")
 	ok(not gt.quests.has("start_open/0"), "the gate isn't open yet")
 
 	# Map quests latch through update(); a quest met once stays met.
@@ -181,8 +181,7 @@ func _init() -> void:
 	for id in ["park_pond", "park_cart", "park_bench"]:
 		put(m, id, 2)
 	t.update(m)
-	ok(t.needs_done("park_theme") == Vector2i(2, 2), "its own needs are met")
-	ok(t.state_of("park_theme") == "locked", "but a parent still isn't claimed")
+	ok(t.needs_done("park_theme") == Vector2i(1, 2) and t.state_of("park_theme") == "locked", "locked: its quest waits")
 	t.note("visited", 1)
 	t.note("sent", 5)
 	t.escaped("Hana")
@@ -190,7 +189,12 @@ func _init() -> void:
 	ok(t.state_of("park_away") == "open", "the escape counts only once its notice was closed")
 	t.seen_escape()
 	ok(t.claim("park_away") and t.points == 4, "got away: +1 ✦")
-	ok(t.state_of("park_theme") == "claimable", "all three parents done")
+	t.update(m)
+	ok(t.state_of("park_theme") == "open", "all three parents done, but the level-2 buildings were there before it opened")
+	for id in ["park_pond", "park_cart", "park_bench"]:
+		put(m, id, 2)
+	t.update(m)
+	ok(t.state_of("park_theme") == "claimable", "3 more built after it opened")
 	ok(t.picks() == 0 and not t.pick_theme("zoo"), "no pick before Choose a theme")
 	ok(t.claim("park_theme") and t.points == 3 and t.picks() == 1, "Choose a theme: 1 ✦, one pick")
 	ok(not t.pick_theme("park") and t.pick_theme("zoo") and t.picks() == 0, "pick the zoo")

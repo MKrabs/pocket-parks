@@ -266,6 +266,8 @@ var caught := false  # a bad actor caught in your own park
 var got_away := false  # a thief we sent got away: set only once the player closed the notice about it
 var pins: Array[String] = []  # followed under the park name (PinBar); ch. 1's next node pins itself
 var got_away_pending := ""  # the park a thief we sent got away from, until GotAwayNotice has told us ("" = none)
+# Node id -> {origin: true} of the buildings already there when it opened (update): its build quests count only the rest.
+var before: Dictionary = {}
 
 ## Every node: id -> {chapter, kind, name, parents, all, quests, points, money, after, gets, icon, badge}.
 static func nodes() -> Dictionary:
@@ -359,6 +361,7 @@ func claim(id: String, sim: ParkSim = null) -> bool:
 	if sim:
 		sim.money -= d["money"]
 	claimed.append(id)
+	before.erase(id)
 	pins.erase(id)
 	auto_pin()
 	for g: Dictionary in d["gets"]:
@@ -378,6 +381,8 @@ func claim(id: String, sim: ParkSim = null) -> bool:
 				if not g["id"] in opened:
 					opened.append(g["id"])
 	paid[id] = true
+	if sim:
+		update(sim._map, sim)  # the nodes it opened note what's already built, before anything new goes up
 	return true
 
 ## Theme picks earned (claimed picker nodes) and not yet used.
@@ -407,6 +412,9 @@ func drop_theme(t: String) -> void:
 	for k: String in quests.keys():
 		if node(k.get_slice("/", 0))["chapter"] == t:
 			quests.erase(k)
+	for id: String in before.keys():
+		if node(id)["chapter"] == t:
+			before.erase(id)
 	opened.erase(t)
 	pins.assign(pins.filter(func(id: String) -> bool: return node(id)["chapter"] != t))
 	if not t in dropped:
@@ -504,34 +512,41 @@ func seen_escape() -> void:
 		got_away = true
 		got_away_pending = ""
 
-## Note the map quests met now in the open chapters (`sim` for ch. 1's goals and the money). Cheap enough per second.
+## Note the map quests met now by the open nodes (`sim` for ch. 1's goals and the money). A node noted for the first
+## time remembers what's already built (`before`), so only what's built after counts. Cheap enough per second.
 func update(map: ParkMap, sim: ParkSim = null) -> void:
 	if sim:
 		cash = sim.money
 	for id: String in nodes():
 		var d := node(id)
-		if not d["chapter"] in opened or id in claimed:
+		if not d["chapter"] in opened or id in claimed \
+				or d["quests"].all(func(q: Dictionary) -> bool: return q["kind"] in FACTS) or not state_of(id) in ["open", "claimable"]:
 			continue
+		if not before.has(id):
+			before[id] = {}
+			for o: Vector2i in map.buildings:
+				before[id][o] = true
 		for i in d["quests"].size():
 			var q: Dictionary = d["quests"][i]
-			if not q["kind"] in FACTS and not quests.has(id + "/" + str(i)) and _met(q, map, sim):
+			if not q["kind"] in FACTS and not quests.has(id + "/" + str(i)) and _met(q, map, sim, before[id]):
 				quests[id + "/" + str(i)] = true
 
-static func _met(q: Dictionary, map: ParkMap, sim: ParkSim) -> bool:
+static func _met(q: Dictionary, map: ParkMap, sim: ParkSim, old: Dictionary) -> bool:
 	if q["kind"] == "goal":
-		return sim != null and Goals.new().done(q["i"], map, sim)
-	return met(q, map)
+		return sim != null and Goals.new().done(q["i"], map, sim, old)
+	return met(q, map, old)
 
 ## Map quest `c` is met: types (n different of ids, or of roles), count (n buildings of ids), level (one of ids at
 ## level lv), leveled (n different ids at level lv), species (n species in habitats), comfort (a habitat at comfort n,
-## of fence if given).
-static func met(c: Dictionary, map: ParkMap) -> bool:
+## of fence if given). The build kinds skip buildings at origins in `old`.
+static func met(c: Dictionary, map: ParkMap, old := {}) -> bool:
 	match c["kind"]:
-		"types": return _ids(map, 1).filter(func(id: String) -> bool:
+		"types": return _ids(map, 1, old).filter(func(id: String) -> bool:
 			return id in c["ids"] if c.has("ids") else Buildings.get_def(id)["role"] in c["roles"]).size() >= c["n"]
-		"count": return map.buildings.values().filter(func(id: String) -> bool: return id in c["ids"]).size() >= c["n"]
-		"level": return _ids(map, c["lv"]).any(func(id: String) -> bool: return id in c["ids"])
-		"leveled": return _ids(map, c["lv"]).size() >= c["n"]
+		"count": return map.buildings.keys().filter(func(o: Vector2i) -> bool:
+				return not old.has(o) and map.buildings[o] in c["ids"]).size() >= c["n"]
+		"level": return _ids(map, c["lv"], old).any(func(id: String) -> bool: return id in c["ids"])
+		"leveled": return _ids(map, c["lv"], old).size() >= c["n"]
 		"species":
 			var seen := {}
 			for h: Dictionary in map.habitats.values():
@@ -544,11 +559,11 @@ static func met(c: Dictionary, map: ParkMap) -> bool:
 					and Animals.comfort(h["animal"], h) >= c["n"])
 	return false
 
-## Distinct building ids in the map at level `lv` or higher.
-static func _ids(map: ParkMap, lv: int) -> Array:
+## Distinct building ids in the map at level `lv` or higher, not at origins in `old`.
+static func _ids(map: ParkMap, lv: int, old := {}) -> Array:
 	var out := {}
 	for o: Vector2i in map.buildings:
-		if map.levels.get(o, 1) >= lv:
+		if map.levels.get(o, 1) >= lv and not old.has(o):
 			out[map.buildings[o]] = true
 	return out.keys()
 
@@ -566,7 +581,10 @@ func frozen(id: String) -> bool:
 func state() -> Dictionary:
 	return {"points": points, "level": level, "chapters": opened.duplicate(), "dropped": dropped.duplicate(),
 		"claimed": claimed.duplicate(), "paid": paid.keys(), "quests": quests.keys(), "facts": facts.duplicate(),
-		"caught": caught, "got_away": got_away, "got_away_pending": got_away_pending, "pins": pinned()}
+		"caught": caught, "got_away": got_away, "got_away_pending": got_away_pending, "pins": pinned(),
+		"before": before.keys().reduce(func(a: Dictionary, id: String) -> Dictionary:
+			a[id] = before[id].keys()
+			return a, {})}
 
 ## A tree from state(); unknown chapters and nodes are dropped, so an older or newer save still loads.
 static func of(d: Dictionary) -> ParkTree:
@@ -599,6 +617,13 @@ static func of(d: Dictionary) -> ParkTree:
 	p.caught = d.get("caught", false) == true
 	p.got_away = d.get("got_away", false) == true
 	p.got_away_pending = str(d.get("got_away_pending", ""))
+	var b: Variant = d.get("before", {})  # older saves have none: their open nodes note what's there on the next update
+	for id: Variant in b if b is Dictionary else {}:
+		if id is String and not node(id).is_empty() and b[id] is Array:
+			p.before[id] = {}
+			for o: Variant in b[id]:
+				if o is Vector2i:
+					p.before[id][o] = true
 	p.pins.clear()
 	for id: Variant in d.get("pins", []):
 		if id is String:

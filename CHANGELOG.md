@@ -9,6 +9,9 @@ and the game shows the latest entry in its "What's new" card.
 ### Fixed
 - Six park tree missions can now be finished: Hire a guard, 10 lovely strolls in a day, 200 guests in a day,
   $500 in fines, Visit a park (bot parks count) and Send 5 guests.
+- Build missions no longer finish themselves from what's already in your park: "Build a snack cart", "Plant a tree
+  beside a path", "6 different building types", "3 different buildings at level 2" and the theme missions count only
+  what you build after the mission appears.
 
 ### Changed
 - **Themes add to your build bar instead of replacing it:** the bar always has the basic park buildings, plus what

@@ -37,14 +37,17 @@ func honest_only(day: int) -> bool:
 func finished() -> bool:
 	return step >= LIST.size()
 
-## Goal `i` is met by the park as it is now.
-func done(i: int, map: ParkMap, sim: ParkSim) -> bool:
+## Goal `i` is met by the park as it is now. The build goals (2, 4) skip buildings at origins in `old`: by default
+## the ones already there when the goal's tree node opened.
+func done(i: int, map: ParkMap, sim: ParkSim, old: Variant = null) -> bool:
+	if old == null:
+		old = sim.tree.before.get(ParkTree.DATA["start"].keys()[i], {}) if i < LIST.size() else {}
 	match i:
 		0: return sim._entrance.x >= 0 and not sim.closed.has(sim._entrance)
 		1: return not sim._targets.is_empty()  # something open is reachable from the gate along paths
-		2: return sim._targets.any(func(t: Dictionary) -> bool: return t["role"] == "shop")  # built, on a path
+		2: return sim._targets.any(func(t: Dictionary) -> bool: return t["role"] == "shop" and not old.has(t["origin"]))  # on a path
 		3: return sim.open
-		4: return _decor_by_path(map)
+		4: return _decor_by_path(map, old)
 		5: return sim.tree.facts.has("book")  # TreeScreen.open() notes it
 	return true
 
@@ -77,9 +80,9 @@ static func of(d: Dictionary) -> Goals:
 	g.warned = d.get("warned", false) == true
 	return g
 
-static func _decor_by_path(map: ParkMap) -> bool:
+static func _decor_by_path(map: ParkMap, old: Dictionary) -> bool:
 	for o: Vector2i in map.buildings:
-		if Buildings.get_def(map.buildings[o])["role"] != "decor":
+		if old.has(o) or Buildings.get_def(map.buildings[o])["role"] != "decor":
 			continue
 		for c in map.cells(o):
 			for n: Vector2i in [c + Vector2i.LEFT, c + Vector2i.RIGHT, c + Vector2i.UP, c + Vector2i.DOWN]:
