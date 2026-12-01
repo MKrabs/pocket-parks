@@ -7,7 +7,7 @@ and the game shows the latest entry in its "What's new" card.
 ## [Unreleased]
 
 ### Changed
-- **The park tree says why:** a locked node's card says what to claim first ("Claim Hire a guard first"), a node
+- **The park tree says why:** a locked node's card shows the nodes to claim first as small icons (click one to go there), a node
   that costs park points shows a ✦ on its rim and "1 of 2 park points" on its card, and the day missions (mood,
   strolls, guests) show your best day so far. Once chapter one is done, "Choose a theme" pins itself, so its needs
   stay in view while you spend.

@@ -27,7 +27,8 @@ func _initialize() -> void:
 	t.points = 1
 	ok(TreeScreen.claimable(t) == 3, "1 ✦: lv2, plot 1 and 2×1 are claimable (%d)" % TreeScreen.claimable(t))
 	var c := TreeScreen.card_info(t, "park_shed2", 0)
-	ok(c["state"] == "locked" and c["needs"][0] == ["Claim Building level 2 first", false, "", ""], "a locked card says what it waits for: %s" % [c["needs"]])
+	ok(c["state"] == "locked" and c["waits"] == ["park_lv2"] and not c["needs"].any(func(n: Array) -> bool: return n[0].begins_with("Claim")),
+		"a locked card shows what it waits for as its own row, not a need: %s" % [c["needs"]])
 	ok(c["needs"].has(["$300", false, "", ""]) and c["gets"] == ["2 builder sheds"], "money need unmet, gets: %s" % [c["gets"]])
 	var hidden := TreeScreen.card_info(t, "park_spec", 0)
 	ok(hidden["state"] == "hidden" and hidden["needs"].is_empty() and hidden["gets"] == ["Builder specialties"],
@@ -39,11 +40,11 @@ func _initialize() -> void:
 		"1 ✦ toward a 2 ✦ node: 1 of 2")
 	ok(t.points_need("park_guard") == Vector2i.ZERO, "a mission costs no ✦")
 	ok(lv3["state"] == "hidden", "(hidden: no needs shown)")
-	ok(TreeScreen.locked_text(t, "park_catch") == "Claim Hire a guard first", "locked: what it waits for")
-	ok(TreeScreen.locked_text(t, "park_theme") == "Claim A happy day, Caught! and Got away first", "all of: every parent still missing")
-	t.claimed.append("park_catch")
-	ok(TreeScreen.locked_text(t, "park_theme") == "Claim A happy day and Got away first", "all of: only the missing ones")
-	t.claimed.erase("park_catch")
+	ok(TreeScreen.waits_for(t, "park_catch") == ["park_guard"], "locked: waits for its parent")
+	ok(TreeScreen.waits_for(t, "park_lv2") == [], "not locked: waits for nothing")
+	t.claimed.append("park_mood")
+	ok(TreeScreen.waits_for(t, "park_theme") == ["park_catch", "park_away"], "all of: only the missing parents %s" % [TreeScreen.waits_for(t, "park_theme")])
+	t.claimed.erase("park_mood")
 	ok(TreeScreen.best_day(t, "mood_day") == "", "no day yet: no best day")
 	t.note_day(57.6)
 	t.note_day(41.0)
@@ -52,8 +53,8 @@ func _initialize() -> void:
 	t.claimed.append("park_types")
 	var mood := TreeScreen.card_info(t, "park_mood", 0)
 	ok(mood["needs"] == [["A day with an average guest mood of 70", false, "Best day: 58", ""]], "the mood card: %s" % [mood["needs"]])
-	ok(TreeScreen.card_info(t, "park_strolls", 0)["needs"][1] == ["10 lovely strolls in a day", false, "Best day: 4", ""],
-		"strolls too, under the lock line")
+	ok(TreeScreen.card_info(t, "park_strolls", 0)["needs"][0] == ["10 lovely strolls in a day", false, "Best day: 4", ""],
+		"strolls too")
 	t.claimed.erase("park_types")
 	# the ✦ dot: last on the rim, fills with the points held; the others fill in order
 	ok(TreeNodeView.dot_fill(2, 1, 3, Vector2i(1, 2)) == 0.5 and TreeNodeView.dot_fill(0, 1, 3, Vector2i(1, 2)) == 1.0

@@ -1,9 +1,9 @@
 extends SceneTree
-# The tree says why (NEW4): Your park early on, 1 ✦ to spend. The cards cycle every 3 s: a locked node ("Needs: Hire a
-# guard"), Land plot 3 open with its ✦ half full ("1 of 2 park points", a half-lit star on the rim), and A happy day
+# The tree says why (NEW4): Your park early on, 1 ✦ to spend. The cards cycle every 3 s: a locked node (a "Claim first" row
+# with the Hire a guard node: the demo clicks it after 1.5 s and the guard's card opens), Land plot 3 open with its ✦ half full ("1 of 2 park points", a half-lit star on the rim), and A happy day
 # with "Best day: 58" under the mood mission. Watch the star dots on the rim of every ✦ node.
 # ./gd demo res://tests/show_tree_why.gd
-# Stills: CARD=park_catch | park_plot3 | park_mood ./gd shot shots/NEW4.png 2 res://tests/show_tree_why.gd
+# Stills (FOCUS=park_guard: the icon clicked): CARD=park_catch | park_plot3 | park_mood ./gd shot shots/NEW4.png 2 res://tests/show_tree_why.gd
 
 const CARDS := ["park_catch", "park_plot3", "park_mood"]
 
@@ -28,6 +28,8 @@ func _initialize() -> void:
 		var id := OS.get_environment("CARD")
 		if id != "":
 			screen.open_card(id)
+			if OS.get_environment("FOCUS") != "":
+				screen.focus(OS.get_environment("FOCUS"))
 		else:
 			_cycle(screen)).call_deferred()
 
@@ -36,6 +38,9 @@ func _cycle(screen: TreeScreen) -> void:
 	while true:
 		await create_timer(1.0).timeout
 		screen.open_card(CARDS[i % CARDS.size()])
+		if CARDS[i % CARDS.size()] == "park_catch":  # as if its Hire a guard icon was clicked
+			await create_timer(1.5).timeout
+			screen.focus("park_guard")
 		await create_timer(2.0).timeout
 		screen.back()
 		i += 1
