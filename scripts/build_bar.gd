@@ -24,7 +24,7 @@ var handle := Control.new()
 var pin: Button
 var shown := true
 var pinned := false  # saved with the park (main.gd)
-var beginner := false  # ch. 1 not done (main.gd): only its builds, no hires, and the bar stays up
+var beginner := false  # ch. 1 not done (main.gd): only its builds, no hires
 var placing := false  # an item is picked: a placement ghost is out
 var _away := 0.0
 var _visited := true  # the mouse came to the bar since it opened (one opened with B waits for it)
@@ -49,7 +49,7 @@ func step(delta: float, mouse: Vector2, screen_h: float) -> void:
 		set_shown(true)
 	_was_near = near
 	_visited = _visited or near or busy()
-	_away = 0.0 if near or busy() or pinned or beginner or not _visited else _away + delta
+	_away = 0.0 if near or busy() or pinned or not _visited else _away + delta
 	if shown and _away >= HIDE_AFTER:
 		set_shown(false)
 
@@ -99,13 +99,7 @@ static func lock(m: ParkMap, id: String) -> Array:
 	if m.opens_at(id) > 0:
 		var by := t.unlocker("", 0, id) if t else ""
 		return ["Unlocks in the park tree", by if by != "" or not t else t.unlocker("variants", Buildings.family(id).find(id))]
-	var need := Specialties.required(id)
-	if need != "" and not m.specialties.values().any(func(s: Array) -> bool: return need in s):
-		var why := "Needs a %s builder" % Specialties.ALL[need]["name"]
-		if m.cap("specialties") == 0:
-			return [why + "\nSpecialties unlock in the park tree", t.unlocker("specialties", 1) if t else ""]
-		return [why + "\nPick it at a builder shed", ""]
-	return ["", ""]
+	return ["", ""]  # a specialist-only build stays placeable: its site shows it's stalled (BuildingView.stalled)
 
 static func box(c: Color, radius: int = RADIUS) -> StyleBoxFlat:
 	var s := StyleBoxFlat.new()

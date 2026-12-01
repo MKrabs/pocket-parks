@@ -34,10 +34,16 @@ func _initialize() -> void:
 	ok(BuildBar.lock(m, "park_cafe")[1] == "park_var2", "the Park Café: 2×2 variants")
 	ok(m.place("park_shed", Vector2i(2, 2)), "a shed")
 	ok(BuildBar.lock(m, "park_shed") == ["More sheds in the park tree", "park_shed2"], "a 2nd shed: its node")
-	var f := BuildBar.lock(m, "fountain")
-	ok(f[0].begins_with("Needs a Water builder") and f[1] == "park_spec", "the Fountain without specialties: %s" % [f])
+	ok(BuildBar.lock(m, "fountain") == ["", ""], "the Fountain stays placeable without a Water builder")
+
+	# A Fountain site nobody can build is stalled; the card says what it needs and where to get it.
+	var sim := ParkSim.new(m, 1)
+	ok(sim.build("fountain", Vector2i(6, 6)), "a Fountain site")
+	var j := sim.job_at(Vector2i(6, 6))
+	ok(sim.stalled(j), "no Water builder: stalled")
+	ok(InfoCard.site_line(sim, j).contains("specialties unlock in the park tree"), "card: %s" % InfoCard.site_line(sim, j))
 	m.tree.claimed.append("park_spec")
-	ok(BuildBar.lock(m, "fountain")[1] == "" and "builder shed" in BuildBar.lock(m, "fountain")[0], "a free slot: pick it at a shed")
+	ok(InfoCard.site_line(sim, j).contains("pick Water at a builder shed"), "a free slot: pick it at a shed")
 	m.specialties[Vector2i(2, 2)] = ["water"]
-	ok(BuildBar.lock(m, "fountain") == ["", ""], "a Water builder: the Fountain builds")
+	ok(not sim.stalled(j), "a Water builder: not stalled")
 	done()

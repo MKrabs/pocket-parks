@@ -145,6 +145,7 @@ func _ready() -> void:
 			goals.step = Goals.LIST.size()
 		else:
 			goals.fresh = true
+			bar.pinned = true  # chapter 1 starts with the bar pinned open; the player can unpin it
 	else:
 		goals = Goals.of(saved.get("goals", {}))
 		Buildings.use("park")  # the bar is the neutral pack + the tree; the saved theme went into the tree (SaveGame.restore)
@@ -152,7 +153,7 @@ func _ready() -> void:
 		hud.day = saved["day"]
 		bar.stolen.assign(saved["stolen"].filter(func(id: Variant) -> bool: return id is String and not Buildings.get_def(id).is_empty()))
 		net.load_state(saved.get("net", {}))
-		bar.pinned = saved.get("bar_pinned", false) == true
+		bar.pinned = saved.get("bar_pinned", not goals.finished()) == true
 		seen_version = str(saved.get("seen_version", ""))
 	sim.bots = BOTS
 	zoo.sim = sim

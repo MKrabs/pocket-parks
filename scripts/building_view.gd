@@ -49,6 +49,11 @@ var tint := Color(Palette.INK, 0.0):  # charm view: every part drawn in this col
 		if t != tint:
 			tint = t
 			queue_redraw()
+var stalled := false:  # a site nobody can build: its ring shows a pause sign
+	set(s):
+		if s != stalled:
+			stalled = s
+			queue_redraw()
 var site_upgrade := false  # the scaffold stands around the existing building instead of replacing it
 
 var turn := 0:  # quarter turns clockwise (0-3), as stored in ParkMap.rotations
@@ -228,6 +233,9 @@ func _scaffold(fp: Vector2i, top: float) -> Array:
 func _ring(at: Vector2) -> void:
 	draw_colored_polygon(Squircle.points(at, Vector2(12, 12), 4.0, 32), Palette.CREAM)
 	draw_arc(at, 7.5, 0.0, TAU, 32, Palette.STONE, 3.5, true)
+	if stalled:  # paused: two soft CORAL bars
+		for x: float in [-2.5, 2.5]:
+			draw_colored_polygon(Squircle.points(at + Vector2(x, 0), Vector2(1.4, 4.0), 4.0, 16), Palette.CORAL)
 	if site > 0.0:
 		draw_arc(at, 7.5, -PI / 2, -PI / 2 + TAU * site, 32, Palette.MOSS, 3.5, true)
 

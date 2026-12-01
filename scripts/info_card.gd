@@ -469,6 +469,9 @@ static func site_line(s: ParkSim, j: Dictionary) -> String:
 	var pct := roundi(100.0 * (1.0 - float(j["left"]) / j["total"]))
 	var need := Specialties.required(j["id"])
 	var who := "Waiting for a %s specialist" % Specialties.ALL[need]["name"] if need != "" else "Waiting for a builder"
+	if need != "" and s.stalled(j):  # nobody can: say where one comes from
+		who += "\nNone yet: %s" % ("pick %s at a builder shed" % Specialties.ALL[need]["name"]
+			if s._map.cap("specialties") > 0 else "specialties unlock in the park tree")
 	for b in s.builders:
 		if b["name"] == j["builder"]:
 			who = "%s is %s" % [b["name"], "working on it" if b["state"] == "work" else "on the way"]

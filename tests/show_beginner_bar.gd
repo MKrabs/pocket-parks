@@ -1,8 +1,14 @@
 extends SceneTree
-# Showcase (NEW5): a new park's build bar in chapter 1 (only its builds, no hires, stays open); at 2 s chapter 1 is
-# done and everything appears; at 3.5 s the Shops tab with the Snack Cart stepped to the Park Café (locked) and its
-# tooltip; at 6 s a click on it opens the park tree on "2×2 variants".
-# ./gd shot shots/NEW5.png 7 res://tests/show_beginner_bar.gd
+# Showcase (NEW5), ~2 s a step:
+#  0 s   a new park in chapter 1: the bar starts pinned (pin button lit), Decor has only the Tree, no hires
+#  2.5 s chapter 1 done: Decor fills up (the bar stays pinned)
+#  5 s   Shops: the Snack Cart stepped to the Park Café, dimmed, with its tooltip
+#  7.5 s a click on it opens the park tree on the node that unlocks it
+#  10 s  tree closed, a Fountain placed with no Water builder: its site ring shows a coral pause sign
+#  12 s  the Fountain's details card: it needs a Water specialist and where to get one
+# ./gd shot shots/NEW5.png 13 res://tests/show_beginner_bar.gd
+
+const FOUNTAIN := Vector2i(12, 13)
 
 var main: Node2D
 var t := 0.0
@@ -17,30 +23,50 @@ func _initialize() -> void:
 func _process(delta: float) -> bool:
 	t += delta
 	var bar: BuildBar = main.bar
-	if stage == 0 and t > 2.0:  # chapter 1 done
+	if stage == 0 and t > 0.5:  # the Decor tab: ch. 1 has only the Tree
 		stage = 1
+		bar.show_tab("Decor")
+	elif stage == 1 and t > 2.5:  # chapter 1 done: Decor fills up
+		stage = 2
 		var tree: ParkTree = main.sim.tree
 		tree.claimed.assign(ParkTree.DATA["start"].keys())
 		tree.opened.append("park")
 		main.goals.step = Goals.LIST.size()
 		main._goal_changed()
-	elif stage == 1 and t > 3.5:  # the café, locked, with its tooltip
-		stage = 2
+	elif stage == 2 and t > 5.0:  # the café, locked, with its tooltip
+		stage = 3
 		bar.pick("park_cart")
 		bar.clear()
-		for b: Button in bar.row.get_children():
-			if b.get_meta("id") == "park_cart":
-				bar.set_variant(b, "park_cafe")
-				var e := InputEventMouseMotion.new()
-				e.position = b.get_global_rect().get_center()
-				root.push_input(e)
-	elif stage == 2 and t > 6.0:  # the click into the tree
-		stage = 3
-		for b: Button in bar.row.get_children():
-			if b.get_meta("id") == "park_cafe":
-				var e := InputEventMouseButton.new()
-				e.button_index = MOUSE_BUTTON_LEFT
-				e.pressed = true
-				e.position = b.get_global_rect().get_center()
-				root.push_input(e)
+		_mouse(bar, "park_cart", false, "park_cafe")
+	elif stage == 3 and t > 7.5:  # the click into the tree
+		stage = 4
+		_mouse(bar, "park_cafe", true)
+	elif stage == 4 and t > 10.0:  # a Fountain nobody can build
+		stage = 5
+		main.tree_screen.close()
+		main.sim.money = 5000
+		main.zoo.selected = "fountain"
+		main.zoo.on_click(FOUNTAIN)
+		main.zoo.selected = ""
+		main.zoo.on_hover(GridView.NONE)
+		main.zoo.highlight(GridView.NONE)
+		main.cam.position = IsoGrid.project(Vector2(FOUNTAIN) + Vector2(1.5, 0))
+		main.cam.zoom = Vector2.ONE * 2.2
+	elif stage == 5 and t > 12.0:
+		stage = 6
+		main.card.show_building(FOUNTAIN)
 	return false
+
+## Hover (or click) the bar item `id`, first stepping it to `variant` if given.
+func _mouse(bar: BuildBar, id: String, click: bool, variant := "") -> void:
+	for b: Button in bar.row.get_children():
+		if b.get_meta("id") != id:
+			continue
+		if variant != "":
+			bar.set_variant(b, variant)
+		var e: InputEventMouse = InputEventMouseButton.new() if click else InputEventMouseMotion.new()
+		if click:
+			e.button_index = MOUSE_BUTTON_LEFT
+			e.pressed = true
+		e.position = b.get_global_rect().get_center()
+		root.push_input(e)

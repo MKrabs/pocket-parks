@@ -35,6 +35,7 @@ func _process(_delta: float) -> void:
 		v.modulate.a = CharmView.FADE if charm and not path else 1.0
 		var j := sim.job_at(v.origin)
 		v.site_upgrade = not j.is_empty() and j["level"] > 1
+		v.stalled = not j.is_empty() and sim.stalled(j)
 		v.site = -1.0 if j.is_empty() else 1.0 - float(j["left"]) / j["total"]
 	for o in sim.finished:
 		var v := view_at(o)

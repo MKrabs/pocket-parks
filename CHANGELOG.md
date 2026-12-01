@@ -7,10 +7,11 @@ and the game shows the latest entry in its "What's new" card.
 ## [Unreleased]
 
 ### Changed
-- **A gentler build bar for a new park:** until the first chapter is done, the bar stays open and offers only what
-  it asks for (gate, path, snack cart, tree) plus what your park already has. A locked item says why when you hover
-  it ("Needs a Water builder", "Unlocks in the park tree"), and clicking it opens the park tree on the node that
-  unlocks it.
+- **A gentler build bar for a new park:** a new park starts with the bar pinned open, and until the first chapter is
+  done it offers only what it asks for (gate, path, snack cart, tree) plus what your park already has. A locked item
+  says why when you hover it ("Unlocks in the park tree"), and clicking it opens the park tree on the node that
+  unlocks it. A building site no builder can work on (a Fountain with no Water builder) shows a pause sign, and its
+  card says which specialist it needs and where to get one.
 - **Themes add to your build bar instead of replacing it:** the bar always has the basic park buildings, plus what
   you've unlocked in the park tree for your themes (up to two). Drop a theme and its buildings keep working, but you
   can't build or upgrade more of them. The last first-start goal is now "Open the park tree" (the theme picker went
