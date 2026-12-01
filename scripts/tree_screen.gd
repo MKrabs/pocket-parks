@@ -548,13 +548,6 @@ func _fill_card() -> void:
 	col.add_child(_text("Gets", 16, true))
 	for g: String in info["gets"]:
 		col.add_child(_text("·  " + g, 16))
-	if not info["waits"].is_empty():  # what it waits for: those nodes as on the map; a click goes to one
-		col.add_child(_text("Claim one of these first" if info["one_of"] else "Claim first", 16, true))
-		var row := HBoxContainer.new()
-		row.add_theme_constant_override("separation", 8)
-		for p: String in info["waits"]:
-			row.add_child(_node_button(p))
-		col.add_child(row)
 	if not info["needs"].is_empty():
 		col.add_child(_text("Needs", 16, true))
 		for need: Array in info["needs"]:
@@ -585,6 +578,13 @@ func _fill_card() -> void:
 					changed.emit()
 					show_chapter(t), Palette.BUTTER))
 		col.add_child(themes)
+	if not info["waits"].is_empty():  # last before the buttons: what it waits for: those nodes as on the map; a click goes to one
+		col.add_child(_text("Claim one of these first" if info["one_of"] else "Claim first", 16, true))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		for p: String in info["waits"]:
+			row.add_child(_node_button(p))
+		col.add_child(row)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	if info["drop"] and _confirm_drop:
@@ -635,7 +635,7 @@ func _fill_card() -> void:
 ## A node drawn as on the map (kind, state, rim dots), small, on a patch of night; a click focuses it.
 func _node_button(id: String) -> Control:
 	var c := Control.new()
-	c.custom_minimum_size = Vector2(72, 72)
+	c.custom_minimum_size = Vector2(52, 52)
 	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
 	c.tooltip_text = ParkTree.node(id)["name"]
 	var d := ParkTree.node(id)
@@ -643,8 +643,8 @@ func _node_button(id: String) -> Control:
 	var st := sim.tree.state_of(id)
 	var pts := sim.tree.points_need(id)
 	c.draw.connect(func() -> void:
-		c.draw_colored_polygon(Squircle.points(Vector2(36, 36), Vector2(36, 36), 4.0, 40), Palette.DEEP_NIGHT)
-		c.draw_set_transform(Vector2(36, 36), 0.0, Vector2(0.95, 0.95))
+		c.draw_colored_polygon(Squircle.points(Vector2(26, 26), Vector2(26, 26), 4.0, 40), Palette.DEEP_NIGHT)
+		c.draw_set_transform(Vector2(26, 26), 0.0, Vector2(0.66, 0.66))
 		TreeNodeView.draw_node(c, Vector2.ZERO, d["kind"], st, d["icon"], d["badge"], n.x, n.y, 0.0, true, pts))
 	c.gui_input.connect(func(e: InputEvent) -> void:
 		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
