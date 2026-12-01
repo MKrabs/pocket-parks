@@ -55,20 +55,22 @@ class Dot extends Node2D:  # one node; redraws itself every frame only while cla
 	var done := 0
 	var total := 0
 	var lock := true
+	var pts := Vector2i.ZERO  # the ✦ need's progress (ParkTree.points_need)
 	var t := 0.0
-	func show_as(s: String, n: Vector2i, with_lock := true) -> void:
-		if s != state or n != Vector2i(done, total) or with_lock != lock:
+	func show_as(s: String, n: Vector2i, with_lock := true, p := Vector2i.ZERO) -> void:
+		if s != state or n != Vector2i(done, total) or with_lock != lock or p != pts:
 			state = s
 			done = n.x
 			total = n.y
 			lock = with_lock
+			pts = p
 			queue_redraw()
 	func _process(delta: float) -> void:
 		if state == "claimable":
 			t += delta
 			queue_redraw()
 	func _draw() -> void:
-		TreeNodeView.draw_node(self, Vector2.ZERO, d["kind"], state, d["icon"], d["badge"], done, total, t, lock)
+		TreeNodeView.draw_node(self, Vector2.ZERO, d["kind"], state, d["icon"], d["badge"], done, total, t, lock, pts)
 
 class Line extends Node2D:  # mode: "" (not drawn), lit, fuse, burn (spark at k), reveal (drawing in to k)
 	var a: Vector2
@@ -325,7 +327,7 @@ func refresh() -> void:
 		t = queue[_queued()]["before"]
 	_hub.points = t.points
 	for id: String in _dots:
-		_dots[id].show_as(t.state_of(id), t.needs_done(id))
+		_dots[id].show_as(t.state_of(id), t.needs_done(id), true, t.points_need(id))
 	for key: Array in _lines:
 		_lines[key].show_as(line_mode(t, key[0], key[1]))
 	for id: String in _knots:
@@ -400,15 +402,15 @@ func _step_claim(delta: float) -> void:
 				lk.position = _pos[n] + Vector2(0, TreeNodeView.rim(dot.d["kind"], PI / 2))
 				_layer.add_child(lk)
 				a["locks"][n] = lk
-				dot.show_as("locked", tree.needs_done(n), false)
+				dot.show_as("locked", tree.needs_done(n), false, tree.points_need(n))
 			var lk: Lock = a["locks"][n]
 			lk.pose = TreeMotion.lock_pose(t)
 			lk.queue_redraw()
 			if TreeMotion.opened(t) and dot.state == "locked":
-				dot.show_as(now, tree.needs_done(n))
+				dot.show_as(now, tree.needs_done(n), true, tree.points_need(n))
 				Motion.bounce(dot)
 		elif t >= TreeMotion.REVEAL_AT + TreeMotion.REVEAL_TIME and dot.state != now:
-			dot.show_as(now, tree.needs_done(n))
+			dot.show_as(now, tree.needs_done(n), true, tree.points_need(n))
 			Motion.bounce(dot)
 	if t >= TreeMotion.CLAIM_END:
 		for lk: Lock in a["locks"].values():
@@ -533,7 +535,8 @@ func _fill_card() -> void:
 	icon.draw.connect(func() -> void:  # the big icon: the node itself on a patch of night sky
 		icon.draw_colored_polygon(Squircle.points(Vector2(52, 52), Vector2(52, 52), 4.0, 48), Palette.DEEP_NIGHT)
 		icon.draw_set_transform(Vector2(52, 52), 0.0, Vector2(1.3, 1.3))
-		TreeNodeView.draw_node(icon, Vector2.ZERO, d["kind"], "open" if st == "hidden" else st, d["icon"], d["badge"], n.x, n.y, 0.0))
+		TreeNodeView.draw_node(icon, Vector2.ZERO, d["kind"], "open" if st == "hidden" else st, d["icon"], d["badge"], n.x, n.y, 0.0, true,
+			sim.tree.points_need(card_id)))
 	head.add_child(icon)
 	var names := VBoxContainer.new()
 	names.alignment = BoxContainer.ALIGNMENT_CENTER
@@ -550,8 +553,16 @@ func _fill_card() -> void:
 		for need: Array in info["needs"]:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
-			row.add_child(_tick(need[1]))
-			row.add_child(_text(need[0], 16))
+			row.add_child(_tick(need[1], need[3] == "point"))
+			if need[2] == "":
+				row.add_child(_text(need[0], 16))
+			else:  # the progress so far, faint under the need
+				var lines := VBoxContainer.new()
+				lines.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+				lines.add_theme_constant_override("separation", 0)
+				lines.add_child(_text(need[0], 16))
+				lines.add_child(_text(need[2], 14, false, 0.6))
+				row.add_child(lines)
 			col.add_child(row)
 	var spacer := Control.new()
 	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
@@ -567,6 +578,13 @@ func _fill_card() -> void:
 					changed.emit()
 					show_chapter(t), Palette.BUTTER))
 		col.add_child(themes)
+	if not info["waits"].is_empty():  # last before the buttons: what it waits for: those nodes as on the map; a click goes to one
+		col.add_child(_text("Claim one of these first" if info["one_of"] else "Claim first", 16, true))
+		var row := HBoxContainer.new()
+		row.add_theme_constant_override("separation", 8)
+		for p: String in info["waits"]:
+			row.add_child(_node_button(p))
+		col.add_child(row)
 	var buttons := HBoxContainer.new()
 	buttons.add_theme_constant_override("separation", 10)
 	if info["drop"] and _confirm_drop:
@@ -614,6 +632,31 @@ func _fill_card() -> void:
 		buttons.add_child(gap)
 		buttons.add_child(_button("Open in tree", open_in_tree))
 
+## A node drawn as on the map (kind, state, rim dots), small, on a patch of night; a click focuses it.
+func _node_button(id: String) -> Control:
+	var c := Control.new()
+	c.custom_minimum_size = Vector2(52, 52)
+	c.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	c.tooltip_text = ParkTree.node(id)["name"]
+	var d := ParkTree.node(id)
+	var n := sim.tree.needs_done(id)
+	var st := sim.tree.state_of(id)
+	var pts := sim.tree.points_need(id)
+	c.draw.connect(func() -> void:
+		c.draw_colored_polygon(Squircle.points(Vector2(26, 26), Vector2(26, 26), 4.0, 40), Palette.DEEP_NIGHT)
+		c.draw_set_transform(Vector2(26, 26), 0.0, Vector2(0.66, 0.66))
+		TreeNodeView.draw_node(c, Vector2.ZERO, d["kind"], st, d["icon"], d["badge"], n.x, n.y, 0.0, true, pts))
+	c.gui_input.connect(func(e: InputEvent) -> void:
+		if e is InputEventMouseButton and e.pressed and e.button_index == MOUSE_BUTTON_LEFT:
+			focus.call_deferred(id))
+	return c
+
+## Go to node `id` on the map and open its card (from a card's icon row; over the park, the tree opens first).
+func focus(id: String) -> void:
+	if not is_open() or chapter != ParkTree.node(id)["chapter"]:
+		open(ParkTree.node(id)["chapter"])
+	open_card(id)
+
 func _text(s: String, size: int, bold := false, alpha := 1.0) -> Label:
 	var l := Label.new()
 	l.text = s
@@ -625,11 +668,13 @@ func _text(s: String, size: int, bold := false, alpha := 1.0) -> Label:
 	l.add_theme_color_override("font_color", Color(Palette.INK, alpha))
 	return l
 
-func _tick(done: bool) -> Control:
+func _tick(done: bool, star := false) -> Control:  # star: the ✦ need, a park point instead of a ring
 	var c := Control.new()
 	c.custom_minimum_size = Vector2(18, 22)
 	c.draw.connect(func() -> void:
-		if done:
+		if star:
+			TreeNodeView.draw_point_dot(c, Vector2(9, 11), 1.0 if done else 0.0, 9.0, Palette.INK)
+		elif done:
 			c.draw_circle(Vector2(9, 11), 8.0, Palette.MOSS, true, -1.0, true)
 			c.draw_polyline(PackedVector2Array([Vector2(5, 11), Vector2(8, 14), Vector2(13, 8)]), Palette.CLOUD, 2.0, true)
 		else:
@@ -718,28 +763,45 @@ static func get_text(g: Dictionary) -> String:
 				"visit": return "The Visit button: visit other parks"
 	return ""
 
-## What the card shows for node `id`: {name, kind, state, gets: [String], needs: [[text, done]], picks: [theme],
-## drop: bool}. A hidden node shows what it gives, not how to get there.
+## The nodes a locked node waits for (the card's icon row): an "all of" node's parents not yet claimed; a "one of"
+## node's every parent (claiming any one opens it). Empty unless locked.
+static func waits_for(t: ParkTree, id: String) -> Array:
+	if t.state_of(id) != "locked":
+		return []
+	var d := ParkTree.node(id)
+	return d["parents"].filter(func(p: String) -> bool: return not d["all"] and d["parents"].size() > 1 or not p in t.claimed)
+
+## The ✦ need with its progress, (have, cost) from ParkTree.points_need: "1 of 2 park points".
+static func points_text(p: Vector2i) -> String:
+	return "%d of %d park point%s" % [p.x, p.y, "" if p.y == 1 else "s"]
+
+## The best day so far under a day mission (mood, strolls, guests in a day): "Best day: 58", "" before the first day.
+static func best_day(t: ParkTree, kind: String) -> String:
+	if not kind in ["mood_day", "strolls", "guests_day"] or not t.facts.has(kind):
+		return ""
+	return "Best day: %d" % roundi(t.facts[kind])
+
+## What the card shows for node `id`: {name, kind, state, gets: [String], waits: [id] (waits_for), one_of: bool,
+## needs: [[text, done, note, icon]], picks: [theme], drop: bool}. A hidden node shows what it gives, not how to get there.
 static func card_info(t: ParkTree, id: String, money: int) -> Dictionary:
 	var d := ParkTree.node(id)
 	var st := t.state_of(id)
 	var needs: Array = []
 	if st != "hidden":
 		for i in d["quests"].size():
-			needs.append([d["quests"][i]["text"], t._quest(id, i) or st == "claimed"])
+			var met: bool = t._quest(id, i) or st == "claimed"
+			needs.append([d["quests"][i]["text"], met, "" if met else best_day(t, d["quests"][i]["kind"]), ""])
 		if d["points"] > 0:
-			needs.append(["%d park point%s" % [d["points"], "" if d["points"] == 1 else "s"], t.points >= d["points"] or st == "claimed"])
+			var p := t.points_need(id) if st != "claimed" else Vector2i(d["points"], d["points"])
+			needs.append([points_text(p), p.x >= p.y, "", "point"])
 		if d["money"] > 0:
-			needs.append(["$%d" % d["money"], money >= d["money"] or st == "claimed"])
+			needs.append(["$%d" % d["money"], money >= d["money"] or st == "claimed", "", ""])
 		for a: String in d["after"]:
-			needs.append(["%s in %s" % [ParkTree.node(a)["name"], chapter_title(ParkTree.node(a)["chapter"])], a in t.claimed])
-		var ps: Array = d["parents"]
-		if st == "locked":
-			needs.push_front([("All of: " if d["all"] else "After: ") + ", ".join(ps.map(func(p: String) -> String:
-				return ParkTree.node(p)["name"])), false])
+			needs.append(["%s in %s" % [ParkTree.node(a)["name"], chapter_title(ParkTree.node(a)["chapter"])], a in t.claimed, "", ""])
 	var picks: Array = []
 	if st == "claimed" and d["gets"].any(func(g: Dictionary) -> bool: return g["type"] == "theme_pick") and t.picks() > 0:
 		picks = Goals.DIRECTIONS.keys().filter(func(th: String) -> bool: return not th in t.opened)
 	return {"name": d["name"], "kind": "A mission: play to light it" if d["kind"] == "do" else "Buy it with park points",
-		"state": st, "gets": d["gets"].map(get_text), "needs": needs, "picks": picks,
+		"state": st, "gets": d["gets"].map(get_text), "waits": waits_for(t, id), "one_of": not d["all"] and d["parents"].size() > 1,
+		"needs": needs, "picks": picks,
 		"drop": id == theme_root(d["chapter"]) and d["chapter"] in t.opened}

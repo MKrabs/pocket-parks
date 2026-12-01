@@ -50,7 +50,7 @@ static func _blob(at: Vector2, half: Vector2, angle: float, n := 4.0) -> PackedV
 	return Transform2D(angle, at) * Squircle.points(Vector2.ZERO, half, n, 24)
 
 static func draw_node(ci: CanvasItem, at: Vector2, kind: String, state: String, icon: String, badge: String,
-		done: int, total: int, t: float, lock := true) -> void:
+		done: int, total: int, t: float, lock := true, pts := Vector2i.ZERO) -> void:
 	if state == "hidden":  # a faint small icon, like a star not yet joined
 		ci.draw_circle(at, R * 0.55, Color(Palette.STAR, 0.05), true, -1.0, true)
 		draw_icon(ci, icon, at, R * 0.32, Color(Palette.STAR, 0.4))
@@ -71,7 +71,7 @@ static func draw_node(ci: CanvasItem, at: Vector2, kind: String, state: String, 
 			ci.draw_polyline(_closed(shape), Palette.STAR, 2.5, true)
 			draw_icon(ci, icon, at, r * 0.56, Palette.STAR)
 			_badge(ci, at, kind, badge, Palette.DEEP_NIGHT, Palette.STAR, Palette.STAR)
-			_needs(ci, at, kind, done, total)
+			_needs(ci, at, kind, done, total, pts)
 		"claimable":  # the only node that moves: a slow breathing halo and a twinkling sparkle
 			var pulse := 0.5 + 0.5 * sin(t * TAU / 1.6)
 			for i in 3:
@@ -82,7 +82,7 @@ static func draw_node(ci: CanvasItem, at: Vector2, kind: String, state: String, 
 			ci.draw_polyline(_closed(shape), Palette.CLOUD, 2.5, true)
 			draw_icon(ci, icon, at, r * 0.56, Palette.INK)
 			_badge(ci, at, kind, badge, Palette.CLOUD, Palette.INK)
-			_needs(ci, at, kind, total, total)
+			_needs(ci, at, kind, total, total, Vector2i(pts.y, pts.y))
 			var tw := absf(sin(t * TAU / 2.2))
 			var sp := at + Vector2.from_angle(-PI * 0.75) * (r + 8)
 			ci.draw_colored_polygon(_star4(sp, 3.0 + 5.0 * tw), Color(Palette.CLOUD, 0.4 + 0.6 * tw))
@@ -95,14 +95,35 @@ static func draw_node(ci: CanvasItem, at: Vector2, kind: String, state: String, 
 			_badge(ci, at, kind, badge, Palette.CLOUD, Color(Palette.INK, 0.8))
 			ci.draw_colored_polygon(_star4(at + Vector2(-r * 0.45, -r * 0.45), 4.0), Palette.CLOUD)
 
-## Requirement dots on the rim (hollow until met), or a "done/total" chip under the node.
-static func _needs(ci: CanvasItem, at: Vector2, kind: String, done: int, total: int) -> void:
+## How full rim dot i is (0..1). With a ✦ need (`pts` = ParkTree.points_need), the last dot is that ✦ and fills with the
+## points held toward it; the other dots fill in order with the other needs met.
+static func dot_fill(i: int, done: int, total: int, pts := Vector2i.ZERO) -> float:
+	if pts.y > 0 and i == total - 1:
+		return minf(float(pts.x) / pts.y, 1.0)
+	return 1.0 if i < done - (1 if pts.y > 0 and pts.x >= pts.y else 0) else 0.0
+
+## The ✦ need as a dot: a hollow star (outline `ring`) that fills from the centre as `fill` goes 0..1.
+static func draw_point_dot(ci: CanvasItem, at: Vector2, fill: float, r: float, ring: Color) -> void:
+	var star := _star4(at, r, 0.42)
+	if fill >= 1.0:
+		ci.draw_colored_polygon(star, Palette.BUTTER)
+		ci.draw_polyline(_closed(star), Palette.shade(Palette.BUTTER, 0.22), 1.0, true)
+		return
+	ci.draw_polyline(_closed(star), ring, 1.5, true)
+	if fill > 0.0:
+		ci.draw_colored_polygon(_star4(at, r * (0.35 + 0.4 * fill), 0.42), Palette.BUTTER)
+
+## Requirement dots on the rim (hollow until met; the ✦ need is a star), or a "done/total" chip under the node.
+static func _needs(ci: CanvasItem, at: Vector2, kind: String, done: int, total: int, pts := Vector2i.ZERO) -> void:
 	if total <= 0:
 		return
 	if uses_dots(total):
 		var ps := dot_positions(kind, total)
 		for i in ps.size():
-			if i < done:
+			if pts.y > 0 and i == total - 1:
+				ci.draw_circle(at + ps[i], DOT + 3.5, Palette.DEEP_NIGHT, true, -1.0, true)
+				draw_point_dot(ci, at + ps[i], dot_fill(i, done, total, pts), DOT + 4.5, Palette.STAR)
+			elif dot_fill(i, done, total, pts) > 0.0:
 				ci.draw_circle(at + ps[i], DOT, Palette.BUTTER, true, -1.0, true)
 				ci.draw_circle(at + ps[i], DOT, Palette.shade(Palette.BUTTER, 0.12), false, 1.0, true)
 			else:
