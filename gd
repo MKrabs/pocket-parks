@@ -25,12 +25,18 @@ case "${1:-}" in
   check)
     timeout 120 "$G" --headless --path . --import >/dev/null 2>&1
     rc=0
-    for t in tests/test_*.gd; do
-      out="$(timeout 60 "$G" --headless --path . -s "res://$t" 2>&1)"; trc=$?
-      if [ $trc -ne 0 ] || ! fail_on_errors <<<"$out" >/dev/null; then
-        echo "FAIL $t (rc=$trc)"; grep -E 'ERROR|FAIL|Error' <<<"$out" | head -20; rc=1
-      else echo "ok   $t"; fi
-    done
+    # Tests, 8 at a time; a failing one gets a second, solo run before it fails (parallel runs can hear each
+    # other's LAN discovery, e.g. test_picker counting a "friend").
+    while read -r st t; do
+      if [ "$st" != ok ]; then
+        out="$(timeout 60 "$G" --headless --path . -s "res://$t" 2>&1)"; trc=$?
+        if [ $trc -ne 0 ] || ! fail_on_errors <<<"$out" >/dev/null; then
+          echo "FAIL $t (rc=$trc)"; grep -E 'ERROR|FAIL|Error' <<<"$out" | head -20; rc=1; continue
+        fi
+      fi
+      echo "ok   $t"
+    done < <(ls tests/test_*.gd | G="$G" xargs -P 8 -I{} sh -c \
+      'out="$(timeout 60 "$G" --headless --path . -s "res://$1" 2>&1)" && ! printf %s "$out" | grep -qE "SCRIPT ERROR|Parse Error|Failed to load script|FAIL" && echo "ok $1" || echo "retry $1"' _ {} | sort -k2)
     # Draw budget: every show script, 120 headless frames each (4 at a time); an over-budget one (mean or worst)
     # gets a second, solo run before it fails, so a busy machine alone doesn't fail the check.
     while read -r s mean worst; do
