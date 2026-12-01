@@ -52,19 +52,8 @@ func _initialize() -> void:
 	m.tree.claimed.append("park_spec2")
 	ok(m.tree.unlocker("specialties", m.cap("specialties") + 1) == "", "all claimed: no link")
 
-	# The stalled ring loops circle -> triangle -> circle.
-	ok(SiteRing.morph(0.0) == 0.0 and SiteRing.morph(SiteRing.PERIOD / 2) == 1.0, "morph: circle, then triangle")
-	ok(SiteRing.morph(SiteRing.PERIOD) == 0.0, "morph: back to the circle")
-	var dot := SiteRing.sign_points(0.0)
-	ok(Array(dot).all(func(p: Vector2) -> bool: return is_equal_approx(p.length(), SiteRing.SIGN)), "m=0: the sign is a circle")
-	var tri := SiteRing.sign_points(1.0)
-	var top := INF
-	var bottom := -INF
-	for p in tri:
-		top = minf(top, p.y)
-		bottom = maxf(bottom, p.y)
-	var low := Array(tri).filter(func(p: Vector2) -> bool: return p.y > bottom - 0.3).map(func(p: Vector2) -> float: return p.x)
-	ok(top < -SiteRing.SIGN * 0.8, "m=1: apex up")
-	ok(low.max() - low.min() > SiteRing.SIGN, "m=1: flat bottom")
-	ok(maxf(-top, bottom) < SiteRing.R - 1.75, "the sign stays inside the ring")
+	# The stalled dot pulses within its bounds and loops.
+	var ks := range(40).map(func(i: int) -> float: return SiteRing.pulse(SiteRing.PERIOD * i / 20.0))
+	ok(ks.min() >= 0.7 - 1e-4 and ks.max() <= 1.0 + 1e-4 and ks.max() - ks.min() > 0.25, "pulse: between 0.7 and 1.0")
+	ok(is_equal_approx(SiteRing.pulse(0.3), SiteRing.pulse(0.3 + SiteRing.PERIOD)), "pulse: loops")
 	done()

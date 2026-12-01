@@ -6,7 +6,7 @@ extends SceneTree
 #  7.5 s a click on it opens the park tree on the node that unlocks it
 #  10 s  Staff: the hires and "Unlock more worker types in the park tree"
 #  12 s  a click on it opens the tree on the Specialty node
-#  14.5 s tree closed, a Fountain placed with no Water builder: inside its ring a coral dot morphs to a soft warning triangle and back
+#  14.5 s tree closed, a Fountain placed with no Water builder: a coral dot pulses inside its ring
 #  17 s  the Fountain's details card: it needs a Water specialist and where to get one
 # ./gd shot shots/NEW5.png 18 res://tests/show_beginner_bar.gd
 

@@ -10,8 +10,8 @@ and the game shows the latest entry in its "What's new" card.
 - **A gentler build bar for a new park:** a new park starts with the bar pinned open, and until the first chapter is
   done it offers only what it asks for (gate, path, snack cart, tree) plus what your park already has. A locked item
   says why when you hover it ("Unlocks in the park tree"), and clicking it opens the park tree on the node that
-  unlocks it. A building site no builder can work on (a Fountain with no Water builder) shows a small coral sign inside
-  its progress ring that turns from a dot into a warning triangle and back, and its card says which specialist it needs and where to get one. The
+  unlocks it. A building site no builder can work on (a Fountain with no Water builder) shows a pulsing coral dot inside
+  its progress ring, and its card says which specialist it needs and where to get one. The
   Staff tab links to the park tree node that unlocks more worker types.
 - **Themes add to your build bar instead of replacing it:** the bar always has the basic park buildings, plus what
   you've unlocked in the park tree for your themes (up to two). Drop a theme and its buildings keep working, but you
