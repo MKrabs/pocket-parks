@@ -21,8 +21,8 @@ func _initialize() -> void:
 		bar.show_tab(t)
 		var ids := bar.visible_ids()
 		if t == "Staff":
-			ok(ids.count("") == ParkSim.STAFF.size() and ids.filter(func(i: String) -> bool: return i != "").all(
-				func(i: String) -> bool: return Buildings.get_def(i)["role"] == "staff"), "Staff tab holds hiring and the builder shed")
+			ok(ids.count("") == ParkSim.STAFF.size() + 1 and ids.filter(func(i: String) -> bool: return i != "").all(
+				func(i: String) -> bool: return Buildings.get_def(i)["role"] == "staff"), "Staff tab holds hiring, the builder shed and the more-worker-types link")
 		else:
 			ok(not ids.is_empty(), "%s tab has items" % t)
 			ok(ids.all(func(i: String) -> bool: return Buildings.get_def(i)["role"] in BuildBar.TABS[t]), "%s tab filters by role: %s" % [t, ids])

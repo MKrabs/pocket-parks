@@ -210,6 +210,15 @@ func fill() -> void:
 		h.set_meta("id", "")
 		h.set_meta("tab", "Staff")
 		row.add_child(h)
+	# ponytail: "worker types" = builder specialties (Water, ...), the only staff kinds the tree unlocks today
+	var more := map.tree.unlocker("specialties", map.cap("specialties") + 1) if map and map.tree and not beginner else ""
+	if more != "":
+		var u := Hud._button("Unlock more worker\ntypes in the park tree", unlock.emit.bind(more))
+		u.tooltip_text = "Click to see it in the park tree"
+		u.add_theme_color_override("font_color", Color(Palette.INK, 0.7))
+		u.set_meta("id", "")
+		u.set_meta("tab", "Staff")
+		row.add_child(u)
 	picked.emit("")
 	show_tab(tab)
 

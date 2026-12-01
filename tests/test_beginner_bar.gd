@@ -46,4 +46,15 @@ func _initialize() -> void:
 	ok(InfoCard.site_line(sim, j).contains("pick Water at a builder shed"), "a free slot: pick it at a shed")
 	m.specialties[Vector2i(2, 2)] = ["water"]
 	ok(not sim.stalled(j), "a Water builder: not stalled")
+
+	# The Staff tab's "more worker types" link: the next specialties node, gone once all are claimed.
+	ok(m.tree.unlocker("specialties", m.cap("specialties") + 1) == "park_spec2", "after park_spec: park_spec2")
+	m.tree.claimed.append("park_spec2")
+	ok(m.tree.unlocker("specialties", m.cap("specialties") + 1) == "", "all claimed: no link")
+
+	# The stalled ring loops circle -> triangle -> circle.
+	ok(SiteRing.morph(0.0) == 0.0 and SiteRing.morph(SiteRing.PERIOD / 2) == 1.0, "morph: circle, then triangle")
+	ok(SiteRing.morph(SiteRing.PERIOD) == 0.0, "morph: back to the circle")
+	ok(is_equal_approx(SiteRing.point(0.0, 0.0).length(), SiteRing.R), "m=0: on the circle")
+	ok(SiteRing.point(0.0, 1.0).y < -SiteRing.R and SiteRing.point(PI, 1.0).y < SiteRing.R, "m=1: apex up, flat bottom")
 	done()

@@ -4,9 +4,11 @@ extends SceneTree
 #  2.5 s chapter 1 done: Decor fills up (the bar stays pinned)
 #  5 s   Shops: the Snack Cart stepped to the Park Café, dimmed, with its tooltip
 #  7.5 s a click on it opens the park tree on the node that unlocks it
-#  10 s  tree closed, a Fountain placed with no Water builder: its site ring shows a coral pause sign
-#  12 s  the Fountain's details card: it needs a Water specialist and where to get one
-# ./gd shot shots/NEW5.png 13 res://tests/show_beginner_bar.gd
+#  10 s  Staff: the hires and "Unlock more worker types in the park tree"
+#  12 s  a click on it opens the tree on the Specialty node
+#  14.5 s tree closed, a Fountain placed with no Water builder: its ring morphs to a coral warning triangle and back
+#  17 s  the Fountain's details card: it needs a Water specialist and where to get one
+# ./gd shot shots/NEW5.png 18 res://tests/show_beginner_bar.gd
 
 const FOUNTAIN := Vector2i(12, 13)
 
@@ -41,8 +43,17 @@ func _process(delta: float) -> bool:
 	elif stage == 3 and t > 7.5:  # the click into the tree
 		stage = 4
 		_mouse(bar, "park_cafe", true)
-	elif stage == 4 and t > 10.0:  # a Fountain nobody can build
+	elif stage == 4 and t > 10.0:  # Staff: hires plus the link to more worker types
 		stage = 5
+		main.tree_screen.close()
+		bar.show_tab("Staff")
+	elif stage == 5 and t > 12.0:  # the link opens the tree on the specialties node
+		stage = 6
+		for b: Button in bar.row.get_children():
+			if b.visible and b.text.begins_with("Unlock more"):
+				b.pressed.emit()
+	elif stage == 6 and t > 14.5:  # a Fountain nobody can build
+		stage = 7
 		main.tree_screen.close()
 		main.sim.money = 5000
 		main.zoo.selected = "fountain"
@@ -52,8 +63,8 @@ func _process(delta: float) -> bool:
 		main.zoo.highlight(GridView.NONE)
 		main.cam.position = IsoGrid.project(Vector2(FOUNTAIN) + Vector2(1.5, 0))
 		main.cam.zoom = Vector2.ONE * 2.2
-	elif stage == 5 and t > 12.0:
-		stage = 6
+	elif stage == 7 and t > 17.0:
+		stage = 8
 		main.card.show_building(FOUNTAIN)
 	return false
 
