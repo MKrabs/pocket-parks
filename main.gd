@@ -800,6 +800,9 @@ func _on_card_action(what: String) -> void:
 		zoo.place_item(o, what.trim_prefix("item_"))
 		return
 	match what:
+		"unlock":  # a stalled site's "Requires" link
+			if not visiting:
+				tree_screen.open_on(card.link_node)
 		"remove_item":
 			zoo.map.money = sim.money
 			if zoo.map.remove_item(o, card.item):

@@ -35,22 +35,21 @@ func _initialize() -> void:
 	ok(m.place("park_shed", Vector2i(2, 2)), "a shed")
 	ok(BuildBar.lock(m, "park_shed") == ["More sheds in the park tree", "park_shed2"], "a 2nd shed: its node")
 	ok(BuildBar.lock(m, "fountain") == ["", ""], "the Fountain stays placeable without a Water builder")
+	ok(BuildBar.locked_text(m, "park_shed", "x", true) == "Sheds (max)\nunlock in tree    ", "the shed's label")
+	ok(BuildBar.locked_text(m, "park_cafe", "x", true) == "Park Café\nunlock in tree    ", "a size's label: %s" % BuildBar.locked_text(m, "park_cafe", "x", true))
 
 	# A Fountain site nobody can build is stalled; the card says what it needs and where to get it.
 	var sim := ParkSim.new(m, 1)
 	ok(sim.build("fountain", Vector2i(6, 6)), "a Fountain site")
 	var j := sim.job_at(Vector2i(6, 6))
 	ok(sim.stalled(j), "no Water builder: stalled")
-	ok(InfoCard.site_line(sim, j).contains("specialties unlock in the park tree"), "card: %s" % InfoCard.site_line(sim, j))
+	ok(InfoCard.requires(sim, j) == "park_spec" and not InfoCard.site_line(sim, j).contains("None yet"),
+		"no slot: the card's link to Specialties, no text line: %s" % InfoCard.site_line(sim, j))
 	m.tree.claimed.append("park_spec")
+	ok(InfoCard.requires(sim, j) == "", "a free slot: no link")
 	ok(InfoCard.site_line(sim, j).contains("pick Water at a builder shed"), "a free slot: pick it at a shed")
 	m.specialties[Vector2i(2, 2)] = ["water"]
 	ok(not sim.stalled(j), "a Water builder: not stalled")
-
-	# The Staff tab's "more worker types" link: the next specialties node, gone once all are claimed.
-	ok(m.tree.unlocker("specialties", m.cap("specialties") + 1) == "park_spec2", "after park_spec: park_spec2")
-	m.tree.claimed.append("park_spec2")
-	ok(m.tree.unlocker("specialties", m.cap("specialties") + 1) == "", "all claimed: no link")
 
 	# The stalled dot pulses within its bounds and loops.
 	var ks := range(40).map(func(i: int) -> float: return SiteRing.pulse(SiteRing.PERIOD * i / 20.0))

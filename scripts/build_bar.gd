@@ -7,6 +7,7 @@ signal hire(kind: String)
 signal unlock(node: String)  # a locked item was clicked: the park tree node that unlocks it
 
 const RADIUS := 14
+const UNLOCK := "unlock in tree"  # a tree-locked item's second line; the tree icon follows it
 const TABS := {"Paths": ["entrance", "path"], "Attractions": ["attraction"], "Shops": ["shop"], "Decor": ["decor"], "Staff": ["staff"]}
 # Auto-hide (docs/design/game.md → Bottom bar), tuned by feel:
 const HIDE_AFTER := 1.0  # s the mouse is away before the bar slides down
@@ -83,12 +84,20 @@ func _process(delta: float) -> void:
 			continue
 		var l := lock(map, id)
 		var why: String = l[0]
-		var text := why.replace(" in ", "\nin ") if map.shed_needs(id) != 0 \
-			else "%s\n%s" % [Buildings.get_def(id)["name"], why]  # keep the name: a stepped-to size says which one waits
 		b.disabled = why != ""
-		b.text = text if why != "" else b.get_meta("text")
-		b.tooltip_text = why + ("\nClick to see it in the park tree" if l[1] != "" else "") if why != "" else b.get_meta("tip")
-		b.set_meta("unlock", l[1])
+		b.text = locked_text(map, id, why, l[1] != "") if why != "" else b.get_meta("text")
+		b.tooltip_text = b.get_meta("tip")
+		if b.get_meta("unlock") != l[1]:
+			b.set_meta("unlock", l[1])
+			b.queue_redraw()  # the tree icon after "unlock in tree"
+
+## A locked item's label: "<name>" over "unlock in tree" (the tree icon follows, drawn by the button) when a park
+## tree node unlocks it, else the name over the reason.
+static func locked_text(m: ParkMap, id: String, why: String, in_tree: bool) -> String:
+	if m.shed_needs(id) < 0:
+		return "No more\nsheds"
+	var name: String = "Sheds (max)" if m.shed_needs(id) != 0 else Buildings.get_def(id)["name"]  # keep the name: a stepped-to size says which one waits
+	return "%s\n%s" % [name, UNLOCK + "    " if in_tree else why]
 
 ## Why item `id` can't be built now ("" = it can) and the park tree node that would unlock it ("" = none).
 static func lock(m: ParkMap, id: String) -> Array:
@@ -210,15 +219,6 @@ func fill() -> void:
 		h.set_meta("id", "")
 		h.set_meta("tab", "Staff")
 		row.add_child(h)
-	# ponytail: "worker types" = builder specialties (Water, ...), the only staff kinds the tree unlocks today
-	var more := map.tree.unlocker("specialties", map.cap("specialties") + 1) if map and map.tree and not beginner else ""
-	if more != "":
-		var u := Hud._button("Unlock more worker\ntypes in the park tree", unlock.emit.bind(more))
-		u.tooltip_text = "Click to see it in the park tree"
-		u.add_theme_color_override("font_color", Color(Palette.INK, 0.7))
-		u.set_meta("id", "")
-		u.set_meta("tab", "Staff")
-		row.add_child(u)
 	picked.emit("")
 	show_tab(tab)
 
@@ -327,6 +327,15 @@ func button(text: String, id: String, group: ButtonGroup) -> Button:
 		b.tooltip_text = "Needs a %s builder" % Specialties.ALL[need]["name"]
 	b.set_meta("tip", b.tooltip_text)
 	b.set_meta("unlock", "")
+	b.draw.connect(func() -> void:  # the park tree icon after "unlock in tree", on the label's last line
+		if b.get_meta("unlock") == "" or not b.disabled:
+			return
+		var f := b.get_theme_font("font")
+		var fs := b.get_theme_font_size("font_size")
+		var w := f.get_string_size(UNLOCK, HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x
+		var pad := f.get_string_size(UNLOCK + "    ", HORIZONTAL_ALIGNMENT_LEFT, -1, fs).x  # the spaces leave room for the icon
+		var h := f.get_height(fs)
+		TreeNodeView.draw_icon(b, "tree", Vector2((b.size.x - pad) / 2 + w + 10, b.size.y / 2 + h / 2 - 1), 8.0, Color(Palette.INK, 0.55)))
 	b.gui_input.connect(func(e: InputEvent) -> void:  # a disabled button still gets input: a locked item leads to the tree
 		if b.disabled and b.get_meta("unlock") != "" and e is InputEventMouseButton and e.pressed \
 				and e.button_index == MOUSE_BUTTON_LEFT:
