@@ -8,6 +8,7 @@ extends Control
 signal opened
 signal closed
 signal tab_pressed(i: int)
+signal close_pressed
 
 # --- Tuning (owner tunes these by feel) ---
 const RISE := 0.3  # s, bottom → top of the overshoot
@@ -21,7 +22,11 @@ const MARGIN := 16.0  # parchment band above and below the content
 const RIB_LEN := 96.0  # how far a ribbon reaches over the sheet from the left roller when fully unrolled
 const RIB_H := 32.0
 const RIB_GAP := 8.0
-const RIB_CURRENT := 12.0  # the current chapter's ribbon hangs out this much further
+const RIB_CURRENT := Vector2(28.0, 8.0)  # the current chapter's ribbon: this much longer and taller
+const RIB_HOVER := Vector2(20.0, 10.0)  # a hovered ribbon grows this much more (dock-style; the others ease aside)
+const HOVER_T := 0.14  # s, a ribbon grows (or shrinks back) over this long
+const CLOSE_R := 14.0  # the close ball on the right roller's top finial
+const CLOSE_HOVER := 2.0  # it swells this much under the mouse
 const RIB_COLORS := [Palette.CLAY, Palette.SKY, Palette.MOSS, Palette.BUTTER]
 
 var content: Control
@@ -33,6 +38,8 @@ var _running := false
 var _labels: Array = []
 var _crowned: Array = []
 var _current := -1
+var _hover: Array[float] = []  # per ribbon, 0..1, eased towards the ribbon under the mouse
+var close_hover := false
 var ribbons := 1.0:  # how far the ribbons are unrolled on top of the rollers' gap (0: rolled in under a card)
 	set(v):
 		ribbons = v
@@ -90,16 +97,41 @@ func step(dt: float) -> void:
 	_t = minf(_t + dt, RISE + PART)
 	if _t >= RISE + PART and _running:
 		_running = false
-		set_process(false)
 		if _opening:
-			opened.emit()
+			opened.emit()  # keeps processing while open: the hover
 		else:
+			set_process(false)
 			visible = false
 			closed.emit()
 	_layout()
 
 func _process(dt: float) -> void:
-	step(dt)
+	if _running:
+		step(dt)
+	var h := get_viewport().gui_get_hovered_control()
+	var over := h != null and (h == self or is_ancestor_of(h))  # not when a card sits over the ribbons
+	hover_at(get_local_mouse_position() if over else Vector2(-1e6, -1e6), dt)
+
+## Ease the ribbons towards the one under `p` (and light the close ball) by `dt` seconds.
+func hover_at(p: Vector2, dt: float) -> void:
+	var target := tab_at(p)
+	var changed := false
+	_hover.resize(_labels.size())
+	for i in _hover.size():
+		var a := move_toward(_hover[i], 1.0 if i == target else 0.0, dt / HOVER_T)
+		changed = changed or a != _hover[i]
+		_hover[i] = a
+	var c := p.distance_to(_close_centre()) <= CLOSE_R + CLOSE_HOVER
+	if changed or c != close_hover:
+		close_hover = c
+		queue_redraw()
+
+## Extra length (x) and height (y) of ribbon `i`, given the current chapter and how far it is hovered (0..1).
+static func rib_size(i: int, current: int, hover: float) -> Vector2:
+	var s := Vector2(0.0, RIB_H)
+	if i == current:
+		s += RIB_CURRENT
+	return s + RIB_HOVER * smoothstep(0.0, 1.0, hover)
 
 func _state() -> Dictionary:
 	return at(_t, _opening)
@@ -136,15 +168,29 @@ func set_tabs(labels: Array, crowned: Array, current: int) -> void:
 	_current = current
 	queue_redraw()
 
+func _size(i: int) -> Vector2:
+	return rib_size(i, _current, _hover[i] if i < _hover.size() else 0.0)
+
 ## The visible part of ribbon `i`, stacked bottom-up: it unrolls rightwards off the left roller as the rollers part.
+## The stack stays centred where plain ribbons would sit, so a grown one pushes its neighbours aside both ways.
 func _ribbon(i: int) -> Rect2:
 	var c := _centre()
 	var left := inner_edges().x
 	var label := Palette.FONT_BOLD.get_string_size(str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x if i < _labels.size() else 0.0
 	var fit := label + (18.0 if i < _crowned.size() and _crowned[i] else 0.0) + 34.0  # a long label gets a longer ribbon
-	var w := (maxf(RIB_LEN, fit) + (RIB_CURRENT if i == _current else 0.0)) * float(_state().gap) * ribbons
-	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP)
-	return Rect2(left, bottom - RIB_H, w, RIB_H)
+	var sz := _size(i)
+	var w := (maxf(RIB_LEN, fit) + sz.x) * float(_state().gap) * ribbons
+	var grown := 0.0
+	var below := 0.0
+	for j in _labels.size():
+		grown += _size(j).y - RIB_H
+		if j < i:
+			below += _size(j).y - RIB_H
+	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP) + grown / 2.0 - below
+	return Rect2(left, bottom - sz.y, w, sz.y)
+
+func _close_centre() -> Vector2:
+	return Vector2(inner_edges().y + ROLLER_W / 2.0, _centre().y - _sheet().y / 2.0 - 18.0)
 
 func tab_at(p: Vector2) -> int:
 	for i in _labels.size():
@@ -154,6 +200,10 @@ func tab_at(p: Vector2) -> int:
 
 func _gui_input(event: InputEvent) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
+		if not _running and event.position.distance_to(_close_centre()) <= CLOSE_R + CLOSE_HOVER:
+			close_pressed.emit()
+			accept_event()
+			return
 		var i := tab_at(event.position)
 		if i >= 0:
 			tab_pressed.emit(i)
@@ -184,6 +234,7 @@ func _draw() -> void:
 		_draw_ribbon(i)
 	_draw_roller(e.x - ROLLER_W / 2.0, c.y, s.y, shadow)
 	_draw_roller(e.y + ROLLER_W / 2.0, c.y, s.y, shadow)
+	_draw_close(shadow)
 
 func _draw_roller(x: float, y: float, h: float, shadow: Color) -> void:
 	_roller_silhouette(Vector2(x, y + 8.0), h, shadow)
@@ -217,8 +268,9 @@ func _draw_ribbon(i: int) -> void:
 	var crowned: bool = i < _crowned.size() and _crowned[i]
 	var col: Color = Palette.STONE if crowned else RIB_COLORS[i % RIB_COLORS.size()]
 	var rx := r.end.x
-	var mid := r.position.y + RIB_H / 2.0
-	var notch := minf(10.0, r.size.x)
+	var mid := r.position.y + r.size.y / 2.0
+	var notch := minf(10.0 * r.size.y / RIB_H, r.size.x)
+	var fs := int(round(15.0 + (r.size.y - RIB_H) / 4.0))  # the label grows a little with the ribbon
 	var tail := PackedVector2Array([r.position, Vector2(rx, r.position.y), Vector2(rx - notch, mid), Vector2(rx, r.end.y),
 		Vector2(r.position.x, r.end.y)])
 	draw_colored_polygon(tail, col)
@@ -236,4 +288,18 @@ func _draw_ribbon(i: int) -> void:
 			b + Vector2(10, -6), b + Vector2(14, -11), b + Vector2(14, 0)]), cc)
 		x += 18.0
 	if i < _labels.size():
-		draw_string(Palette.FONT_BOLD, Vector2(x, mid + 5.0), str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
+		draw_string(Palette.FONT_BOLD, Vector2(x, mid + fs / 3.0), str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+
+## The right roller's top finial is a bigger ball with a ×: the way out (Esc and P work too).
+func _draw_close(shadow: Color) -> void:
+	var c := _close_centre()
+	var r := CLOSE_R + (CLOSE_HOVER if close_hover else 0.0)
+	var col := Palette.CLAY if close_hover else Palette.WOOD
+	draw_circle(c + Vector2(0, 8), r, shadow)
+	draw_circle(c, r, col)
+	draw_circle(c + Vector2(r * 0.14, r * 0.14), r * 0.8, Palette.shade(col, 0.12))  # the far side, turned
+	draw_circle(c - Vector2(r * 0.06, r * 0.06), r * 0.72, col)
+	var x := Palette.CLOUD if close_hover else Palette.shade(Palette.WOOD, 0.35)
+	var k := r * 0.34
+	draw_line(c + Vector2(-k, -k), c + Vector2(k, k), x, 3.5, true)
+	draw_line(c + Vector2(-k, k), c + Vector2(k, -k), x, 3.5, true)
