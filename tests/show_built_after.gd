@@ -1,7 +1,7 @@
 extends SceneTree
 # Showcase (NEW2): the "Plant a tree beside a path" goal is open and a tree already stands by the path, yet the pin stays
-# open (empty dot). After 3 s a new tree goes up beside the path and the pin turns claimable (glows).
-# ./gd shot shots/NEW2.png 5 res://tests/show_built_after.gd
+# open (empty dot). After SHOW_HOLD (10) s a new tree goes up beside the path and the pin turns claimable (glows).
+# ./gd shot shots/NEW2.png 12 res://tests/show_built_after.gd
 
 var main: Node2D
 var _t := 0.0
@@ -39,7 +39,7 @@ func _initialize() -> void:
 
 func _process(delta: float) -> bool:
 	_t += delta
-	if _t > 3.0 and not _built:
+	if _t > main.SHOW_HOLD and not _built:
 		_built = true
 		main.zoo.selected = "park_tree"
 		main.zoo.on_click(Vector2i(14, 12))  # the player plants a new tree beside the path
