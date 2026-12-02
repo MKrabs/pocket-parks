@@ -19,6 +19,9 @@ bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 - world — New worlds: biomes, an earned premium currency, starting as a visitor (BIOME, PREM, VISIT0).
 
 ## Inbox
+- Tree card: rename the "Needs" section, the name is bad (owner, NEW4 review)
+- "Repair the gate" should need the original broken gate; building a second gate finishes it now (owner, NEW2 review)
+- Show scripts are too fast to watch and the name dialog covers them: skip the dialog, give the owner ~10 s before the change (owner, NEW2 review)
 
 ## Shipped
 - fixes — Playtest fixes from GATE7 (2026-11-30, 5 tickets)

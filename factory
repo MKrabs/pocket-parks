@@ -42,13 +42,15 @@ worktree() {  # ensure .claude/worktrees/$1 exists on branch t/$1 (reused after 
 prompt() { printf 'Your ticket is %s. Full ticket:\n\n%s' "$1" "$(cat "$TIX_DIR/$1.md")"; }
 
 run_wall() {  # one live interactive worker in a tmux pane; closes it once the ticket leaves `doing`
-  local id="$1" pane
+  local id="$1" pane pf="$ROOT/logs/.prompt-$1" ef="$ROOT/logs/.tmux-err-$1"
   worktree "$id" || return
+  # The prompt goes through a file: tmux refuses commands over ~16 KB ("command too long"), and tickets grow past that.
+  prompt "$id" >"$pf"
   pane="$(tmux split-window -d -t "$WALL:0" -c "$ROOT/.claude/worktrees/$id" -P -F '#{pane_id}' \
-     env "${CLEAN[@]}" TIX_DIR="$TIX_DIR" timeout --foreground "$TIMEOUT" claude "$(prompt "$id")" \
+     env "${CLEAN[@]}" TIX_DIR="$TIX_DIR" bash -c 'exec timeout --foreground "$1" claude "$(cat "$2")" "${@:3}"' _ "$TIMEOUT" "$pf" \
      --agent worker -n "worker-$id" --permission-mode auto \
-     --allowedTools "${ALLOW[@]}" --disallowedTools "${DENY[@]}")" \
-    || { ./tix block "$id" "could not open a tmux pane"; return; }
+     --allowedTools "${ALLOW[@]}" --disallowedTools "${DENY[@]}" 2>"$ef")" \
+    || { ./tix block "$id" "could not open a tmux pane: $(head -c 200 "$ef")"; return; }
   tmux set -p -t "$pane" @ticket "$id"; ./wall layout
   while [ "$(./tix status "$id")" = doing ] && tmux display -p -t "$pane" '' >/dev/null 2>&1; do sleep 5; done
   if [ "$(./tix status "$id")" = doing ]; then
