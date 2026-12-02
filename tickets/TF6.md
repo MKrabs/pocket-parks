@@ -1,13 +1,13 @@
 ---
 id: TF6
 title: Show scripts the owner can watch: no name dialog, about 10 s before each change
-status: todo
+status: doing
 deps: 
 area: tools
 parent: tree
 human: false
-owner: 
-since: 
+owner: worker-TF6
+since: 2026-12-03T00:34:24
 ---
 ## Goal
 (Owner, NEW2 review) Show scripts run too fast to watch, and the park name dialog covers them.

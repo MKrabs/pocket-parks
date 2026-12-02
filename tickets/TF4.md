@@ -1,13 +1,13 @@
 ---
 id: TF4
 title: Scroll: dock-style ribbons that grow on hover and for the current chapter, and an obvious way to close
-status: todo
+status: doing
 deps: 
 area: ui
 parent: tree
 human: false
-owner: 
-since: 
+owner: worker-TF4
+since: 2026-12-03T00:25:15
 ---
 ## Goal
 From GATE7 → Tree feel:

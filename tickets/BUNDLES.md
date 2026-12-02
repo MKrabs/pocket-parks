@@ -6,7 +6,7 @@ straight into tickets; Claude sorts the Inbox into bundles when one closes. `./t
 bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 
 ## Now
-- tree — The tree feels finished. Done when: claims, chapter ends, cards and ribbons feel right to the owner. From GATE7 → Tree feel, plus TREE21 and three Inbox items (Needs name, gate repair, show pacing). The claim star waits for a talk with the owner.
+- tree — The tree feels finished. Done when: claims, chapter ends, cards and ribbons feel right to the owner. From GATE7 → Tree feel, plus TREE21 and three Inbox items (Needs name, gate repair, show pacing). Plus the claim star and a red glow on the selected node (owner, 2026-12-03).
 
 ## Next
 

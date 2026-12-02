@@ -1,13 +1,13 @@
 ---
 id: TF2
 title: Claim effects off screen: the tree map zooms out to follow them, then settles back
-status: todo
+status: doing
 deps: 
 area: ui
 parent: tree
 human: false
-owner: 
-since: 
+owner: worker-TF2
+since: 2026-12-03T00:25:13
 ---
 ## Goal
 From GATE7 → Tree feel: when a claim's fuse sparks and newly opened nodes land outside the view, the camera should zoom
