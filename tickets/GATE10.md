@@ -2,7 +2,7 @@
 id: GATE10
 title: Owner plays the tree and judges how it feels
 status: todo
-deps: TF1, TF2, TF3, TF4, TF5, TF6, TF7
+deps: TF1, TF2, TF3, TF4, TF5, TF6, TF7, TF8
 area: decision
 parent: tree
 human: true
@@ -19,7 +19,7 @@ Fresh park: `mv ~/.local/share/godot/app_userdata/"Pocket Parks"/park.json{,.bak
 **Card (TF1)**
 - [ ] A node card opens softly and closes with an animation
 - [ ] Unpinning animates the pin out
-- [ ] The selected node glows red and stands out
+- [ ] The selected node glows red and stands out (TF8)
 - [ ] The card doesn't feel empty or imposing; the "Needs" section has a better name
 
 **Claims off screen (TF2)**
