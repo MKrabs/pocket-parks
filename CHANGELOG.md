@@ -14,6 +14,9 @@ and the game shows the latest entry in its "What's new" card.
   what you build after the mission appears.
 
 ### Changed
+- **A lighter node card:** a park tree card fades in and grows gently from its node's side, and fades out when you close
+  it while the map glides back. It is narrower and only as tall as what it shows. An unpinned pin slides out of the pin
+  list, and the Pin button bounces as it flips. The "Needs" heading now reads "To do".
 - **The park tree says why:** a locked node's card shows the nodes to claim first as small icons (click one to go there), a node
   that costs park points shows a ✦ on its rim and "1 of 2 park points" on its card, and the day missions (mood,
   strolls, guests) show your best day so far. Once chapter one is done, "Choose a theme" pins itself, so its needs

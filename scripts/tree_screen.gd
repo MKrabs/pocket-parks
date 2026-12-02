@@ -13,6 +13,13 @@ const RING_GAP := 120.0
 const PICK_R := 34.0  # map px around a node that count as clicking it
 const KNOT_AT := 18.0  # px before an "all of" node where its lines meet
 const HUB_R := 40.0  # the hub's circle; its lines start at its rim
+# The node card (owner tunes these by feel): it fades in and grows from its side nearest the node; closing mirrors it.
+const CARD_W := 420.0  # at most this wide, centred in its half, as tall as its content
+const CARD_IN := 0.22  # s
+const CARD_OUT := 0.16  # s
+const CARD_FROM := 0.92  # the scale it grows from and shrinks back to
+const CARD_IN_TRANS := Tween.TRANS_BACK  # a hint of overshoot (about 1 % over a grow this short)
+const CARD_OUT_TRANS := Tween.TRANS_CUBIC
 
 var sim: ParkSim  # the tree is sim.tree (a restore replaces it)
 var chapter := ""
@@ -40,6 +47,11 @@ var _hero := {}  # Open in tree playing: {from, to} card x
 var _shown := false  # the scroll is fully open
 var _card_key: Array = []  # what the card's rows were built from (_fill_card)
 var _back: Control  # Hud.modal's backdrop, up behind the pin card
+var _card_tw: Tween  # the card coming in or going out
+var _card_side := 0.5  # where the card grows from, as a share of its width: 1 = its right edge (node on the right)
+var _mid_y := 0.0  # the card's vertical centre, screen px
+var _pan_home: Variant = null  # the map's pan before the card opened; it pans back there when the card closes
+var _bump_pin := false  # Pin / Unpin was just pressed: the new button bounces
 
 class SkyArea extends Control:  # the scroll's content: passes clicks, drags and wheels to the map, not the park
 	var screen: TreeScreen
@@ -193,7 +205,7 @@ func close() -> void:
 
 ## A pin was clicked: its card, over the park, centred (or the tree's own card when the tree is up).
 func open_pin(id: String) -> void:
-	if card.visible and card_id == id:  # already open: no second pop
+	if card_id == id:  # already open: no second pop
 		return
 	if is_open():
 		open_card(id)
@@ -204,9 +216,7 @@ func open_pin(id: String) -> void:
 	var r := card_rect(true)
 	r.position.x = (scroll.size.x - r.size.x) / 2.0
 	_place_card(r)
-	card.visible = true
-	_fill_card()
-	Motion.pop(card)
+	_show_card(0.5)
 
 ## Open in tree (the pin card): the scroll opens on the node's chapter, and the card rides the inner edge of the
 ## roller on its side until it reaches its place in the half-half view, then stops while the roller goes on.
@@ -217,12 +227,14 @@ func open_in_tree() -> void:
 	open(ParkTree.node(id)["chapter"], true)
 	var right: bool = _pos[id].x > 0.0
 	_hero = {"from": card.position.x, "to": card_rect(right).position.x}
+	_card_side = 1.0 if right else 0.0
+	_pan_home = map.pan
 	map.center_on(_pos[id] - Vector2((1.0 if right else -1.0) * sky.size.x / 4.0 / map.zoom, 0.0), false)
 	_fill_card()
 
 ## Esc: the card first, then the scroll.
 func back() -> void:
-	if card.visible:
+	if card_id != "":
 		_close_card()
 	else:
 		close()
@@ -237,6 +249,8 @@ func show_chapter(ch: String) -> void:
 	_tabs()
 
 func _process(delta: float) -> void:
+	if card.visible:
+		_fit_card()
 	if not _hero.is_empty():
 		card.position.x = hero_x(_hero["from"], _hero["to"], card.size.x, scroll.inner_edges())
 	if not is_open():
@@ -251,7 +265,7 @@ func _process(delta: float) -> void:
 		_step_claim(delta)
 	elif not _switch.is_empty():
 		_step_switch(delta)
-	elif _shown and not card.visible and _queued() >= 0:  # claims made outside the tree play now, one by one
+	elif _shown and card_id == "" and _queued() >= 0:  # claims made outside the tree play now, one by one
 		var q: Dictionary = queue.pop_at(_queued())
 		var next := _queued()
 		_play(q["id"], q["before"], queue[next]["before"] if next >= 0 else sim.tree)
@@ -322,7 +336,7 @@ func _tabs() -> void:
 	var chs := sim.tree.chapters()
 	var to: String = _switch.get("to", chapter)
 	scroll.set_tabs(chs.map(chapter_title), chs.map(sim.tree.finished), chs.find(to))
-	var r := 0.0 if card.visible else 1.0  # the card covers the ribbons: they roll in under it, and out again
+	var r := 0.0 if card_id != "" else 1.0  # the card covers the ribbons: they roll in under it, and out again
 	if r != scroll.ribbons:
 		Motion.glide(scroll, "ribbons", r)
 
@@ -485,38 +499,77 @@ func _on_sky_click(at: Vector2) -> void:
 		open_card(best)
 
 func open_card(id: String) -> void:
+	if card_id == "" or pin_mode:  # a fresh open: remember where the map was, to pan back on close
+		_pan_home = map.pan
 	card_id = id
 	_confirm_drop = false
 	pin_mode = false
 	var right := map.map_to_screen(_pos[id]).x > sky.global_position.x + sky.size.x / 2.0
 	_place_card(card_rect(right))
 	map.center_on(_pos[id] - Vector2((1.0 if right else -1.0) * sky.size.x / 4.0 / map.zoom, 0.0))
-	card.visible = true
-	_fill_card()
+	_show_card(1.0 if right else 0.0)
 	_tabs()
-	Motion.pop(card)
 
-## The card's place in the open tree, in screen px: the half of the sky away from its node (`right`: node right).
+## The card's place in the open tree, in screen px: the half of the sky away from its node (`right`: node right),
+## at most CARD_W wide and centred in it. The height is the half's; the card itself is as tall as its content.
 func card_rect(right: bool) -> Rect2:
 	var sheet := scroll._sheet()
 	var home := (scroll.size - sheet) / 2.0 + Vector2(0.0, ScrollReveal.MARGIN)  # the sky's corner, open
 	var area := Vector2(sheet.x, sheet.y - 2.0 * ScrollReveal.MARGIN)  # the sky's size (sky.size is 0 until a first open)
 	var r: Rect2 = InsetPanel.place(right, Rect2(Vector2.ZERO, area).grow(-16.0))["rect"]
-	return Rect2(home + r.position, r.size)
+	var w := minf(CARD_W, r.size.x)
+	return Rect2(home + r.position + Vector2((r.size.x - w) / 2.0, 0.0), Vector2(w, r.size.y))
 
 func _place_card(r: Rect2) -> void:
 	card.position = r.position
-	card.custom_minimum_size = r.size
-	card.size = r.size
+	card.custom_minimum_size = Vector2(r.size.x, 0.0)
+	card.size = Vector2(r.size.x, 0.0)
+	_mid_y = r.get_center().y
 
+## Shrink the card to its content, centred on _mid_y; it grows from its side nearest the node (_card_side).
+func _fit_card() -> void:
+	var h := card.get_combined_minimum_size().y
+	card.size.y = h
+	card.position.y = _mid_y - h / 2.0
+	card.pivot_offset = Vector2(card.size.x * _card_side, h / 2.0)
+
+## Fill the card and fade it in, growing from `side` (see _card_side).
+func _show_card(side: float) -> void:
+	_card_side = side
+	if _card_tw:
+		_card_tw.kill()
+	card.mouse_filter = Control.MOUSE_FILTER_STOP
+	card.visible = true
+	_card_key = []  # a card still going out holds dead buttons: build afresh
+	_fill_card()
+	_fit_card()
+	card.modulate.a = 0.0
+	card.scale = Vector2.ONE * CARD_FROM
+	_card_tw = card.create_tween().set_parallel().set_trans(CARD_IN_TRANS).set_ease(Tween.EASE_OUT)
+	_card_tw.tween_property(card, "scale", Vector2.ONE, CARD_IN)
+	_card_tw.tween_property(card, "modulate:a", 1.0, CARD_IN).set_trans(Tween.TRANS_LINEAR)
+
+## Closed at once (card_id is ""), while the card fades and shrinks out; the map pans back to where it was.
 func _close_card() -> void:
 	_hero = {}
+	var was_pin := pin_mode
 	pin_mode = false
-	if card.visible:
-		card.visible = false
-		card_id = ""
-		_card_key = []
-		_tabs()
+	if card_id == "":
+		return
+	card_id = ""
+	_card_key = []
+	_back.hide()
+	_tabs()
+	if not was_pin and _pan_home != null:
+		map.center_on(_pan_home)
+	_pan_home = null
+	card.propagate_call("set_mouse_filter", [Control.MOUSE_FILTER_IGNORE])  # no clicks on a card going out
+	if _card_tw:
+		_card_tw.kill()
+	_card_tw = card.create_tween().set_parallel().set_trans(CARD_OUT_TRANS).set_ease(Tween.EASE_IN)
+	_card_tw.tween_property(card, "scale", Vector2.ONE * CARD_FROM, CARD_OUT)
+	_card_tw.tween_property(card, "modulate:a", 0.0, CARD_OUT).set_trans(Tween.TRANS_LINEAR)
+	_card_tw.chain().tween_callback(card.hide)
 
 func _fill_card() -> void:
 	if card_id == "":  # closed before a deferred refill
@@ -556,7 +609,7 @@ func _fill_card() -> void:
 	for g: String in info["gets"]:
 		col.add_child(_text("·  " + g, 16))
 	if not info["needs"].is_empty():
-		col.add_child(_text("Needs", 16, true))
+		col.add_child(_text("To do", 16, true))
 		for need: Array in info["needs"]:
 			var row := HBoxContainer.new()
 			row.add_theme_constant_override("separation", 10)
@@ -571,8 +624,8 @@ func _fill_card() -> void:
 				lines.add_child(_text(need[2], 14, false, 0.6))
 				row.add_child(lines)
 			col.add_child(row)
-	var spacer := Control.new()
-	spacer.size_flags_vertical = Control.SIZE_EXPAND_FILL
+	var spacer := Control.new()  # a breath before what you can do; the card is as tall as its content
+	spacer.custom_minimum_size.y = 6.0
 	col.add_child(spacer)
 	if not info["picks"].is_empty():
 		col.add_child(_text("Pick a theme: it opens as a new chapter", 15, true))
@@ -621,13 +674,20 @@ func _fill_card() -> void:
 		buttons.add_child(b)
 		var pinned := card_id in sim.tree.pins
 		if pinned or sim.tree.pins.size() < ParkTree.MAX_PINS:
-			buttons.add_child(_button("Unpin" if pinned else "Pin", func() -> void:
+			var pin := _button("Unpin" if pinned else "Pin", func() -> void:
 				if pinned:
 					sim.tree.unpin(card_id)
 				else:
 					sim.tree.pin(card_id)
+				_bump_pin = true
 				changed.emit()
-				_fill_card.call_deferred()))
+				_fill_card.call_deferred())
+			if _bump_pin:  # it just flipped: bounce once laid out
+				_bump_pin = false
+				pin.resized.connect(func() -> void:
+					pin.pivot_offset = pin.size / 2.0
+					Motion.bounce(pin), CONNECT_ONE_SHOT)
+			buttons.add_child(pin)
 	if info["drop"]:
 		buttons.add_child(_button("Drop theme", func() -> void:
 			_confirm_drop = true

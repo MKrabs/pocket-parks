@@ -7,6 +7,11 @@ signal pressed(id: String)
 
 const ICON := 40.0
 const DOT := 4.0
+# An unpinned row (owner tunes by feel): it slides left and fades, then its gap closes.
+const OUT_TIME := 0.22  # s
+const OUT_SLIDE := 48.0  # px
+const OUT_SCALE := 0.85
+const CLOSE_TIME := 0.16  # s, the gap closing
 
 var _drawn: Array = []  # [[id, state, needs]] the rows were built for
 
@@ -36,6 +41,7 @@ func show_pins(t: ParkTree) -> void:
 	if now == _drawn:
 		return
 	var glowing := _drawn.filter(func(r: Array) -> bool: return r[1] == "claimable").map(func(r: Array) -> String: return r[0])
+	var old := _drawn
 	_drawn = now
 	for c in get_children():  # queue_free: a clicked row may still be emitting
 		remove_child(c)
@@ -46,6 +52,33 @@ func show_pins(t: ParkTree) -> void:
 		if r[1] == "claimable" and not r[0] in glowing:
 			row.pivot_offset = row.get_combined_minimum_size() * 0.5
 			Motion.bounce(row)
+	var ids := now.map(func(r: Array) -> String: return r[0])
+	for i in old.size():
+		var r: Array = old[i]
+		if not r[0] in ids:  # unpinned (or claimed): its row leaves instead of vanishing
+			var row := _row(r[0], r[1], r[2], r[3])
+			row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			add_child(row)
+			move_child(row, mini(i, get_child_count() - 1))
+			_leave(row)
+
+## Slide `row` out to the left while it shrinks and fades, then close its gap.
+func _leave(row: Control) -> void:
+	row.pivot_offset = Vector2(0.0, row.get_combined_minimum_size().y * 0.5)
+	var t := row.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN)
+	t.tween_property(row, "position:x", -OUT_SLIDE, OUT_TIME)
+	t.tween_property(row, "scale", Vector2.ONE * OUT_SCALE, OUT_TIME)
+	t.tween_property(row, "modulate:a", 0.0, OUT_TIME)
+	t.chain().tween_callback(func() -> void:
+		var gap := Control.new()
+		gap.custom_minimum_size.y = row.size.y
+		gap.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		add_child(gap)
+		move_child(gap, row.get_index())
+		row.queue_free()
+		var g := gap.create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_OUT)
+		g.tween_property(gap, "custom_minimum_size:y", 0.0, CLOSE_TIME)
+		g.tween_callback(gap.queue_free))
 
 func _row(id: String, state: String, n: Vector2i, pts: Vector2i) -> PanelContainer:
 	var p := PanelContainer.new()
