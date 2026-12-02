@@ -145,6 +145,7 @@ func _ready() -> void:
 			goals.step = Goals.LIST.size()
 		else:
 			goals.fresh = true
+			bar.pinned = true  # chapter 1 starts with the bar pinned open; the player can unpin it
 	else:
 		goals = Goals.of(saved.get("goals", {}))
 		Buildings.use("park")  # the bar is the neutral pack + the tree; the saved theme went into the tree (SaveGame.restore)
@@ -190,6 +191,10 @@ func _ready() -> void:
 			card.close())
 	bar.hire.connect(func(kind: String) -> void: sim.hire(kind))
 	bar.map = zoo.map
+	bar.beginner = not goals.finished()
+	bar.unlock.connect(func(id: String) -> void:
+		if not visiting:
+			tree_screen.open_on(id))
 	add_child(bar)
 	card.sim = sim
 	card.map = zoo.map
@@ -394,6 +399,8 @@ func _goal_changed() -> void:
 	save()
 	if goals.finished():
 		_keeper_says(Goals.FAREWELL)
+		bar.beginner = false
+		bar.fill()  # everything else appears
 
 ## The caretaker steps out by the gate (if gone), says `line` and leaves once the goals are done.
 func _keeper_says(line: String) -> void:
@@ -797,6 +804,9 @@ func _on_card_action(what: String) -> void:
 		zoo.place_item(o, what.trim_prefix("item_"))
 		return
 	match what:
+		"unlock":  # a stalled site's "Requires" link
+			if not visiting:
+				tree_screen.open_on(card.link_node)
 		"remove_item":
 			zoo.map.money = sim.money
 			if zoo.map.remove_item(o, card.item):

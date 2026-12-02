@@ -179,6 +179,13 @@ func open(ch := "", keep_card := false) -> void:
 	_shown = false
 	scroll.open()
 
+## Open the tree on node `id`'s card (a locked build bar item); a chapter not open yet just opens the tree.
+func open_on(id: String) -> void:
+	var ch: String = ParkTree.node(id)["chapter"]
+	open(ch if ch in sim.tree.opened else "")
+	if ch == chapter:
+		open_card(id)
+
 func close() -> void:
 	_close_card()
 	_shown = false

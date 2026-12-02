@@ -82,8 +82,7 @@ func _draw() -> void:
 		dome.sort_custom(func(a: Vector2i, b: Vector2i) -> bool: return a.x + a.y < b.x + b.y)
 		for c: Vector2i in dome:
 			_dome_cell(c)
-	if site >= 0.0 and layer in ["front", "all"] and (cell == origin or cell == GridView.NONE):
-		_ring(_at(Vector2(origin)) + Vector2(0, -RAIL_H - 26))
+	_ring(_at(Vector2(origin)) + Vector2(0, -RAIL_H - 26), site >= 0.0 and layer in ["front", "all"] and (cell == origin or cell == GridView.NONE))
 	if label != "":
 		_pill(_at(Vector2(cells[0])) + Vector2(0, -RAIL_H - 34))
 

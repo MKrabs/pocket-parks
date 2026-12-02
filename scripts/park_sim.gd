@@ -1108,6 +1108,10 @@ func _site(j: Dictionary) -> Vector2:
 func speed_on(b: Dictionary, j: Dictionary) -> float:
 	return Specialties.speed(_map.specs(b["shed"]), j["id"], _map.spec_xp.get(b["shed"], {}))
 
+## No builder in the park can work on site `j` (a specialist-only build nobody has the specialty for).
+func stalled(j: Dictionary) -> bool:
+	return not builders.any(func(b: Dictionary) -> bool: return speed_on(b, j) > 0)
+
 ## Waypoints from `from` to `to`: onto the nearest path, along the paths, off at the path nearest `to`; a straight
 ## line when that's no shorter than cutting across (open ground, no paths, or no route).
 func _builder_route(from: Vector2, to: Vector2) -> Array:

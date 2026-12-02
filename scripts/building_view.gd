@@ -49,6 +49,12 @@ var tint := Color(Palette.INK, 0.0):  # charm view: every part drawn in this col
 		if t != tint:
 			tint = t
 			queue_redraw()
+var stalled := false:  # a site nobody can build: a coral dot pulses inside its ring
+	set(s):
+		stalled = s
+		if ring:
+			ring.stalled = s
+var ring: SiteRing  # the site's progress ring, its own node (it animates while stalled)
 var site_upgrade := false  # the scaffold stands around the existing building instead of replacing it
 
 var turn := 0:  # quarter turns clockwise (0-3), as stored in ParkMap.rotations
@@ -182,8 +188,7 @@ func _draw() -> void:
 		_draw_wrecked(parts, mid, grow, broken)
 	for p: Dictionary in scaffold[1]:
 		block(self, Squircle.iso_points(IsoGrid.project(mid + p["at"]), p["half"], 4.0, 24), p["h"], p["z"], p["color"])
-	if site >= 0.0:
-		_ring(IsoGrid.project(mid) + Vector2(0, -_scaffold_h(top) - 20))
+	_ring(IsoGrid.project(mid) + Vector2(0, -_scaffold_h(top) - 20), site >= 0.0)
 	if label != "":
 		_pill(IsoGrid.project(mid) + Vector2(0, -maxf(top, 10.0) * grow - 38))  # clear of the flags
 
@@ -224,12 +229,16 @@ func _scaffold(fp: Vector2i, top: float) -> Array:
 	]
 	return [back, front]
 
-## Progress ring on a small CREAM squircle badge: STONE track, MOSS sweep from the top.
-func _ring(at: Vector2) -> void:
-	draw_colored_polygon(Squircle.points(at, Vector2(12, 12), 4.0, 32), Palette.CREAM)
-	draw_arc(at, 7.5, 0.0, TAU, 32, Palette.STONE, 3.5, true)
-	if site > 0.0:
-		draw_arc(at, 7.5, -PI / 2, -PI / 2 + TAU * site, 32, Palette.MOSS, 3.5, true)
+## The site's progress ring at `at` (a SiteRing child, made on first use), shown while `on`.
+func _ring(at: Vector2, on: bool) -> void:
+	if on and not ring:
+		ring = SiteRing.new()
+		ring.stalled = stalled
+		add_child(ring)
+	if ring:
+		ring.visible = on
+		ring.site = site
+		ring.position = at
 
 ## The damaged variant, `b` of the way there: shrunken chipped body, fallen top parts, rubble.
 func _draw_wrecked(parts: Array, mid: Vector2, grow: float, b: float) -> void:

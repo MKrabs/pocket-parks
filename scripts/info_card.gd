@@ -28,6 +28,8 @@ var accuse := _action("accuse")
 var buy := _action("buy")
 var specs := HFlowContainer.new()  # a builder's specialty toggles; only the choosable or chosen ones show
 var warning := Hud._label(13)
+var link := Button.new()  # a stalled site: "Requires [node icon] <node>", a click opens the park tree on it
+var link_node := ""
 # Habitat: an empty one shows a picker of the unlocked animals for its fence (ParkMap.offer); a stocked one its species.
 # Then the needs checklist, comfort bar, buy (refused while the fence is a site).
 var hab := VBoxContainer.new()
@@ -128,7 +130,8 @@ func _ready() -> void:
 		decor.add_child(b)
 	for c in [picks, portrait, needs_text, comfort_bar, buy_animal, decor, remove_item]:
 		hab.add_child(c)
-	for c in [title, body, hab, specs, upgrade, repair, demolish, ban_row, accuse, buy, warning]:
+	_make_link()
+	for c in [title, body, link, hab, specs, upgrade, repair, demolish, ban_row, accuse, buy, warning]:
 		col.add_child(c)
 	_scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
 	var bar := _scroll.get_v_scroll_bar()
@@ -150,6 +153,38 @@ func _ready() -> void:
 	_tip.add_child(tip)
 	_tip.visible = false
 	add_child(_tip)
+
+## The link reads as text: no box, a pointing hand, the node's name underlined. Emits action("unlock").
+func _make_link() -> void:
+	link.flat = true
+	link.focus_mode = Control.FOCUS_NONE
+	link.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+	link.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	link.pressed.connect(func() -> void: action.emit("unlock"))
+	var row := HBoxContainer.new()
+	row.add_theme_constant_override("separation", 4)
+	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	var ink := Palette.shade(Palette.SKY, 0.5)
+	var said := Hud._label(14)
+	said.text = "Requires"
+	var icon := Control.new()  # the node as the tree draws it, small
+	icon.custom_minimum_size = Vector2(24, 24)
+	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	icon.draw.connect(func() -> void:
+		if link_node == "":
+			return
+		var d := ParkTree.node(link_node)
+		icon.draw_set_transform(Vector2(12, 12), 0.0, Vector2.ONE * 0.42)
+		TreeNodeView.draw_node(icon, Vector2.ZERO, d["kind"], "open", d["icon"], d["badge"], 0, 0, 0.0))
+	var title_l := Hud._label(14)
+	title_l.add_theme_color_override("font_color", ink)
+	title_l.draw.connect(func() -> void:
+		title_l.draw_line(Vector2(0, title_l.size.y - 3), Vector2(title_l.size.x, title_l.size.y - 3), Color(ink, 0.6), 1.0, true))
+	for c in [said, icon, title_l]:
+		c.size_flags_vertical = Control.SIZE_SHRINK_CENTER
+		row.add_child(c)
+	link.add_child(row)
+	link.visible = false
 
 func _action(name: String) -> Button:
 	var b := Hud._button("", func() -> void: action.emit(name))
@@ -242,6 +277,7 @@ static func guest_title(g: Dictionary) -> String:
 	return "Wanted guest" if g["wanted"] else "Guest"  # hidden actors look like everyone else
 
 func _process(_delta: float) -> void:
+	link.visible = false  # only a stalled building site shows it (_building)
 	hab.visible = origin != GridView.NONE and map.habitats.has(origin)
 	if origin != GridView.NONE:
 		if not map.buildings.has(origin):
@@ -335,6 +371,12 @@ func _building() -> void:
 		"staff": lines.append(_builder_line())
 		_: lines.append("Path")
 	var j := sim.job_at(origin)
+	var req := "" if j.is_empty() else requires(sim, j)
+	link.visible = req != ""
+	if req != "" and req != link_node:
+		link_node = req
+		(link.get_child(0).get_child(2) as Label).text = ParkTree.node(req)["name"]
+		link.custom_minimum_size = link.get_child(0).get_combined_minimum_size()
 	if not j.is_empty():
 		lines.append(site_line(sim, j))
 	elif d["role"] in ["shop", "attraction", "entrance"]:
@@ -469,10 +511,18 @@ static func site_line(s: ParkSim, j: Dictionary) -> String:
 	var pct := roundi(100.0 * (1.0 - float(j["left"]) / j["total"]))
 	var need := Specialties.required(j["id"])
 	var who := "Waiting for a %s specialist" % Specialties.ALL[need]["name"] if need != "" else "Waiting for a builder"
+	if need != "" and s.stalled(j) and s._map.cap("specialties") > 0:  # nobody can yet: say where one comes from
+		who += "\nNone yet: pick %s at a builder shed" % Specialties.ALL[need]["name"]  # no slot yet: the card's "Requires" link
 	for b in s.builders:
 		if b["name"] == j["builder"]:
 			who = "%s is %s" % [b["name"], "working on it" if b["state"] == "work" else "on the way"]
 	return "%s · %d%%\n%s" % [what, pct, who]
+
+## The park tree node a stalled site waits on ("" = none): no specialty slot yet → the node that opens one.
+static func requires(s: ParkSim, j: Dictionary) -> String:
+	if Specialties.required(j["id"]) == "" or not s.stalled(j) or s._map.cap("specialties") > 0 or not s._map.tree:
+		return ""
+	return s._map.tree.unlocker("specialties", 1)
 
 func _builder_line() -> String:
 	var b := sim.builder_of(origin)
