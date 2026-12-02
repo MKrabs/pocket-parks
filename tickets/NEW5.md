@@ -1,13 +1,13 @@
 ---
 id: NEW5
 title: Build bar for beginners: chapter 1's builds first, locked items say why and lead to the tree
-status: blocked
+status: done
 deps: 
 area: ui
 parent: ch1
 human: false
 owner: worker-NEW5
-since: 2026-12-02T01:21:04
+since: 2026-12-03T00:01:58
 ---
 ## Goal
 From GATE7 → Clarity. A new player can spend into the ground before the park opens, doesn't find the shop at "Connect
@@ -60,3 +60,8 @@ Demo: ./gd demo res://tests/show_beginner_bar.gd (14.5 s: Fountain site, the cor
 > **todo 2026-12-02T01:20:59:** Retry: tmux split works again (tested). Do the owner's 2026-12-02T01:13:59 todo exactly as written; no changes.
 
 > **blocked 2026-12-02T01:21:04:** could not open a tmux pane
+
+> **todo 2026-12-02T09:56:34:** Retry: the factory now passes the prompt via a file (tmux 16 KB limit was the cause). Do the owner's 2026-12-02T01:13:59 todo exactly as written; no changes.
+
+> **review 2026-12-02T10:11:28:** Rework on the owner's 2026-12-02T01:13:59 todo. (1) Locked items no longer have the 'Click to see it in the park tree' tooltip. They keep their normal tooltip, which is empty for most items. (2) The Staff tab's 'Unlock more worker types in the park tree' button is removed, along with its test_hud count change (reverted) and its demo step. (3) Fountain card: when no specialty slot is open, the 'None yet: specialties unlock in the park tree' line is gone. The card shows a link instead: 'Requires [icon] Specialties'. The icon is the node drawn by TreeNodeView.draw_node in the 'open' state at 0.42 scale (dark tile, wrench). The node name is SKY-blue, shaded 0.5, and underlined. It's a flat button with a pointing-hand cursor. A click emits card action 'unlock' -> main -> tree_screen.open_on(card.link_node). The node comes from the new InfoCard.requires(sim, j), which uses ParkTree.unlocker('specialties', 1). When a slot is open, the line still reads 'None yet: pick Water at a builder shed'. (4) Tree-locked bar items (sheds, sizes, fences) now show two lines: the name ('Sheds (max)' for the shed, otherwise the building name), then 'unlock in tree' followed by the park tree icon (draw_icon 'tree', dimmed ink). A click opens the same node as before. When there are no more sheds anywhere, the label reads 'No more / sheds' and isn't clickable. Files: scripts/build_bar.gd (new locked_text(), icon draw; Staff link removed), scripts/info_card.gd (link, requires(), site_line), main.gd ('unlock' card action), tests/test_beginner_bar.gd (label texts, requires() checks; Staff link checks removed), tests/test_hud.gd (reverted), tests/show_beginner_bar.gd, CHANGELOG.md. ./gd check: all ok. Screenshots: at 7 s, Shops shows 'Park Café / unlock in tree' with a tree icon between the size arrows. At 11 s, Staff shows 'Sheds (max) / unlock in tree' plus Hire janitor and Hire guard. At 13 s, the tree is open on '2nd builder shed'. At 18 s, the Fountain card reads 'Waiting for a Water specialist', then 'Requires [wrench tile] Specialties' as an underlined link. At 20 s, the tree is open on the Specialties card. Not verified: how a real mouse click and the hover cursor feel (the show pushes synthetic events). Guesses: the icon size (8 px tree in the bar, ~22 px node tile on the card); the link look (blue underlined text, no box); the second line's exact wording ('unlock in tree', lowercase, as written); trailing spaces in the label make room for the tree icon; the 'No more sheds' wording when the tree has none left. Note: I made some edits with python/sed one-offs instead of Edit. Frame: mean 1.80 ms, worst 2.46 ms (show_beginner_bar)
+Demo: ./gd demo res://tests/show_beginner_bar.gd (7.5 s Park Café 'unlock in tree' clicks into Big stands; 10 s Staff: 'Sheds (max) / unlock in tree'; 12 s click opens the tree on 2nd builder shed; 14.5 s Fountain with the pulsing dot; 17 s its card with 'Requires [icon] Specialties'; 19 s the link opens the tree on Specialties)

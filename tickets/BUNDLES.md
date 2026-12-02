@@ -22,6 +22,7 @@ bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 - Tree card: rename the "Needs" section, the name is bad (owner, NEW4 review)
 - "Repair the gate" should need the original broken gate; building a second gate finishes it now (owner, NEW2 review)
 - Show scripts are too fast to watch and the name dialog covers them: skip the dialog, give the owner ~10 s before the change (owner, NEW2 review)
+- Stalled-site card: the "Requires [icon] Specialties" link misses clicks, because InfoCard._process hides it every frame and _building shows it again, so Godot drops the press. Only hide it when the card isn't showing a building, and add a test with a real press/release a frame apart (owner, NEW5 review)
 
 ## Shipped
 - fixes — Playtest fixes from GATE7 (2026-11-30, 5 tickets)
