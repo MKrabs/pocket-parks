@@ -1,13 +1,13 @@
 ---
 id: GATE9
 title: Owner plays chapter 1 like a stranger and picks a first theme
-status: todo
+status: done
 deps: NEW1, NEW2, NEW4, NEW5
 area: decision
 parent: ch1
 human: true
 owner: 
-since: 
+since: 2026-12-03T00:23:49
 ---
 ## Goal
 Close the `ch1` bundle. Done when: a new player finishes chapter 1 and picks a first theme without help, and can't get
