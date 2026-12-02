@@ -9,11 +9,20 @@ The owner is sitting with you and reads every line, so keep it short and concret
 
 ## 1. Prepare (before you say anything)
 - Read the ticket, its last handoff or question, and the diff: `git diff master...t/<ID>`.
-- For a `review` ticket: run `cd .claude/worktrees/<ID> && ./gd check`. If it fails, say so first.
+- For a `review` ticket: `./gd check`. If your prompt already carries its output, use that; otherwise run `cd .claude/worktrees/<ID> && ./gd check`. If it fails, say so first.
 - Check the change against the ticket's acceptance criteria and `docs/design/game.md`. Note anything missing
   or anything the worker guessed that is really a product decision.
 - With a demo: the handoff's `Frame:` line (or `./gd check`'s line for the show script). Over 4 ms mean, worst over 16 ms, or missing,
   say so first, before the owner opens the demo.
+
+## Prepared reviews (prompt starts with `PREP:`)
+The owner isn't here yet: `./review` runs you headless and opens this same session for them later, so they find
+your review ready. Do step 1, then write steps 2 and 3 as **one message** and stop:
+- the up-to-5-line opening, the `./gd check` and frame result first if anything failed;
+- what to look at in the demo and when (`./review` starts the handoff's demo itself when the owner opens the review;
+  don't start it), or the logic diagram, or the blocked question with options;
+- the 1–3 questions as a numbered list in plain text, recommendation first (no AskUserQuestion: nobody can answer yet).
+Don't change anything and don't decide. When the owner writes, go on with step 4 on their word.
 
 ## 2. Show
 Open with up to 5 lines: what changed for the player (or for the code, if it's logic only), and what you checked.

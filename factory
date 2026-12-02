@@ -58,6 +58,7 @@ run_wall() {  # one live interactive worker in a tmux pane; closes it once the t
   fi
   tmux kill-pane -t "$pane" 2>/dev/null; ./wall layout
   echo "$(date '+%F %T')  $id wall worker finished: $(./tix status "$id")" >>"$TIX_DIR/log.txt"
+  ./review prep  # review/blocked now: get the review ready before the owner sits down
 }
 
 run() {  # one headless worker, hard-capped by budget and turns
@@ -84,6 +85,7 @@ run() {  # one headless worker, hard-capped by budget and turns
   if [ "$(./tix status "$id")" = doing ]; then
     ./tix block "$id" "worker exited (rc=$rc) without handing back; see logs/$(basename "$log")"
   fi
+  ./review prep
 }
 
 wait_for_limit() {  # sleep until a recorded usage-limit reset has passed

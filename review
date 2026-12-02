@@ -8,16 +8,24 @@
                      summarises, opens the demo, asks you its questions, then approves/rejects/unblocks.
                      When the ticket's status changes the pane closes and the next ticket comes up.
   ./review bar       the status-bar text the wall shows: "▶ fixes ▓▓░░ 2/4   ◉ reviews open: 3  [next] [all] [topic TREE·2]"
+  ./review prep      start a headless prep (./gd check + a reviewer that writes its review and stops) for every
+                     pending ticket that has none for its current commit; the bar and the factory call this.
+                     A ticket shows up for review only once its prep is done; then its pane resumes that session.
   ./review test      self-check of the bar logic
 
 In the card pane: s = skip this ticket for now, q = stop reviewing.
 """
-import os, re, select, subprocess, sys, termios, textwrap, time, tty
+import fcntl, hashlib, json, os, re, select, signal, subprocess, sys, termios, textwrap, time, tty, uuid
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parent
 SESSION = os.environ.get("WALL_SESSION", "factory")
 ENV = {k: v for k, v in os.environ.items() if not k.startswith("CLAUDE") or k == "CLAUDE_CONFIG_DIR"}
+PREPS = ROOT / "logs" / "review"   # <ID>.json state, <ID>-check.txt, <ID>-<time>.jsonl
+PREP_MAX = 2                       # preps at once (each runs ./gd check)
+PREP_BUDGET = os.environ.get("REVIEW_PREP_BUDGET_USD", "2")
+# the prep only reads; decisions happen live, after the owner's word
+PREP_ALLOW = ["Read", "Glob", "Grep", "Bash(git diff*)", "Bash(git log*)", "Bash(git show*)", "Bash(ls *)"]
 
 
 def tmux(*a):
@@ -30,6 +38,90 @@ def tix(*a):
 
 def git(*a):
     return subprocess.run(["git", "-C", str(ROOT), *a], capture_output=True, text=True).stdout.strip()
+
+
+def prep_key(tid):  # changes when the ticket (status, a new handoff) or its branch moves on
+    text = (ROOT / "tickets" / f"{tid}.md").read_text()
+    return hashlib.sha256((text + git("rev-parse", "-q", "--verify", f"t/{tid}")).encode()).hexdigest()[:12]
+
+
+def prep_state(tid):
+    """The prep for the ticket as it is now: None (none, or for an older commit), else its dict with
+    state running / ready / failed. A running prep whose process is gone counts as failed."""
+    try:
+        st = json.loads((PREPS / f"{tid}.json").read_text())
+    except (OSError, ValueError):
+        return None
+    if st.get("key") != prep_key(tid):
+        return None
+    if st["state"] == "running":
+        try:
+            os.kill(st["pid"], 0)
+        except OSError:
+            st["state"] = "failed"
+    return st
+
+
+def ready():
+    """Pending tickets whose prep is done (ready, or failed: those get a fresh reviewer), oldest first."""
+    return [i for i in tix("pending").split() if (prep_state(i) or {}).get("state") in ("ready", "failed")]
+
+
+def prep_all():
+    PREPS.mkdir(parents=True, exist_ok=True)
+    with open(PREPS / ".lock", "w") as lock:  # the bar (every 5 s) and the factory both call this
+        fcntl.flock(lock, fcntl.LOCK_EX)
+        pending = tix("pending").split()
+        states = {i: prep_state(i) for i in pending}
+        running = sum(1 for s in states.values() if s and s["state"] == "running")
+        for tid in pending:
+            if states[tid] is not None or running >= PREP_MAX:
+                continue
+            st = {"key": prep_key(tid), "session": str(uuid.uuid4()), "state": "running"}
+            p = subprocess.Popen([str(ROOT / "review"), "prep-one", tid, st["key"], st["session"]], cwd=ROOT, env=ENV,
+                                 stdin=subprocess.DEVNULL, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL,
+                                 start_new_session=True)
+            (PREPS / f"{tid}.json").write_text(json.dumps(st | {"pid": p.pid}))
+            running += 1
+
+
+def prep_one(tid, key, session):
+    """./gd check on the ticket's worktree (review tickets), then a headless reviewer in PREP mode."""
+    wt = ROOT / ".claude" / "worktrees" / tid
+    status = tix("status", tid)
+    PREPS.mkdir(parents=True, exist_ok=True)
+    check = PREPS / f"{tid}-check.txt"
+    check.unlink(missing_ok=True)
+    if status == "review" and wt.is_dir():
+        r = subprocess.run(["./gd", "check"], cwd=wt, capture_output=True, text=True, env=ENV)
+        check.write_text(f"./gd check rc={r.returncode} on {git('rev-parse', '--short', f't/{tid}')}\n{r.stdout}{r.stderr}")
+    log = PREPS / f"{tid}-{time.strftime('%Y%m%d-%H%M%S')}.jsonl"
+    prompt = (f"PREP: prepare the review of ticket {tid}; the owner is not here yet. Worktree: .claude/worktrees/{tid}, "
+              f"branch t/{tid}. Read the full ticket first: tickets/{tid}.md. "
+              + (f"./review already ran ./gd check on the current commit; don't run it again. Its output:\n\n{check.read_text()}"
+                 if check.exists() else ""))
+    with open(log, "w") as out:
+        try:
+            rc = subprocess.run(["claude", "-p", prompt, "--agent", "reviewer", "--session-id", session, "-n", f"review-{tid}",
+                                 "--permission-mode", "manual", "--permission-prompts", "none",
+                                 "--allowedTools", *PREP_ALLOW, "--max-budget-usd", PREP_BUDGET,
+                                 "--output-format", "stream-json", "--verbose"],
+                                cwd=ROOT, env=ENV, stdout=out, stderr=subprocess.STDOUT, timeout=20 * 60).returncode
+        except subprocess.TimeoutExpired:
+            rc = "timeout"
+    results = [d for d in map(lambda l: json.loads(l) if l.startswith("{") else {}, log.read_text().splitlines())
+               if d.get("type") == "result"]
+    cost = results[-1].get("total_cost_usd", "?") if results else "?"
+    with open(ROOT / "tickets" / "log.txt", "a") as f:
+        f.write(f"{time.strftime('%F %T')}  {tid} review prep exited rc={rc} cost=${cost} log={log.relative_to(ROOT)}\n")
+    (PREPS / f"{tid}.json").write_text(json.dumps({"key": key, "session": session, "pid": os.getpid(),
+                                                   "state": "ready" if rc == 0 else "failed"}))
+
+
+def demo_cmd(text):
+    """The script of the ticket text's last `Demo: ./gd demo res://...` line (the latest handoff's), or None."""
+    m = re.findall(r"Demo:\s*`?\./gd demo (res://\S+?\.gd)", text)
+    return m[-1] if m else None
 
 
 def topics(ids, texts):
@@ -66,18 +158,21 @@ def banner(ids, groups):
 
 
 def bar():
+    prep_all()  # the wall refreshes the bar every 5 s: preps start without anyone asking
     if "review" in tmux("list-windows", "-t", SESSION, "-F", "#{window_name}").split():
         return print("#[bold]◉ reviewing#[nobold] ")
-    ids = tix("pending").split()
+    ids = ready()
+    cooking = len(tix("pending").split()) - len(ids)
     prog = tix("progress")  # the Now bundle's bar, e.g. "▶ fixes ▓▓░░░ 2/5"
-    print((f"#[bold]{prog}#[nobold]   " if prog else "") + banner(ids, topics(ids, texts()) if ids else []))
+    print((f"#[bold]{prog}#[nobold]   " if prog else "") + banner(ids, topics(ids, texts()) if ids else [])
+          + (f"(+{cooking} preparing) " if cooking else ""))
 
 
 def start(mode="all"):
     if subprocess.run(["tmux", "has-session", "-t", SESSION], capture_output=True, env=ENV).returncode:
         return print("no wall running: start ./wall first") or 1
     if "review" not in tmux("list-windows", "-t", SESSION, "-F", "#{window_name}").split():
-        ids = tix("pending").split()
+        ids = ready()
         only = {"next": ids[:1], "topic": (topics(ids, texts()) or [[]])[0]}.get(mode)
         tmux("new-window", "-d", "-t", f"{SESSION}:", "-n", "review", "-c", str(ROOT), str(ROOT / "review"), "loop",
              *(only if only is not None else []))
@@ -118,22 +213,36 @@ def loop(only=None):  # only = the ids to go through (next / topic); None = ever
     tty.setcbreak(sys.stdin)
     try:
         while True:
-            ids = [i for i in tix("pending").split() if i not in skipped and (only is None or i in only)]
+            prep_all()
+            mine = lambda i: i not in skipped and (only is None or i in only)
+            ids = [i for i in ready() if mine(i)]
             if not ids:
+                cooking = [i for i in tix("pending").split() if mine(i)]
                 os.system("clear")
+                if cooking:  # not ready yet: wait for the prep instead of showing a half-baked review
+                    print(f"Preparing {' '.join(cooking)} (./gd check + the reviewer's write-up)…  [q] stop")
+                    if getkey(3) == "q":
+                        return
+                    continue
                 print("Nothing left to review." + (f" Skipped: {' '.join(skipped)}" if skipped else ""))
                 print("Any key closes this window.")
                 return getkey(3600)
             tid, status = ids[0], tix("status", ids[0])
+            st = prep_state(tid) or {}
             card(tid, len(ids), max(30, int(tmux("display", "-p", "-t", me, "#{pane_width}") or 60) * 0.32 - 2))
+            agent = (["--resume", st["session"]] if st.get("state") == "ready" else [prompt(tid)])  # failed prep: fresh
             pane = tmux("split-window", "-h", "-d", "-l", "68%", "-t", me, "-c", str(ROOT), "-P", "-F", "#{pane_id}",
-                        "claude", prompt(tid), "--agent", "reviewer", "-n", f"review-{tid}", "--permission-mode", "auto")
+                        "claude", *agent, "--agent", "reviewer", "-n", f"review-{tid}", "--permission-mode", "auto")
             if not pane:  # split failed: say so instead of waiting on an agent that never started
                 print("\n\033[1mThe reviewer agent didn't start.\033[0m Any key goes on.")
                 getkey(3600)
                 skipped.append(tid)
                 continue
             tmux("set", "-p", "-t", pane, "@ticket", tid)
+            demo, wt = demo_cmd((ROOT / "tickets" / f"{tid}.md").read_text()), ROOT / ".claude" / "worktrees" / tid
+            demo = (subprocess.Popen(["./gd", "demo", demo], cwd=wt, env=ENV, stdin=subprocess.DEVNULL,
+                                     stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                    if demo and status == "review" and st.get("state") == "ready" and wt.is_dir() else None)
             key = ""
             while key not in ("s", "q") and tix("status", tid) == status and tmux("display", "-p", "-t", pane, "ok") == "ok":
                 key = getkey(3)
@@ -142,6 +251,8 @@ def loop(only=None):  # only = the ids to go through (next / topic); None = ever
             else:
                 skipped.append(tid)  # skipped, or the pane closed without a decision
             tmux("kill-pane", "-t", pane)
+            if demo and demo.poll() is None:
+                os.killpg(demo.pid, signal.SIGTERM)
             if key == "q":
                 return
     finally:
@@ -159,6 +270,8 @@ def test():
     assert topics(["TREE5", "TREE4"], t) == [["TREE5", "TREE4"]]                  # same prefix
     assert topics(["CATCH1", "TREE5"], t) == [["CATCH1", "TREE5"]]                # deps
     assert topics(["FIX1", "PERF", "TILE1"], t) == [["FIX1", "TILE1"], ["PERF"]]  # same source, unrelated apart
+    assert demo_cmd("Demo: ./gd demo res://tests/show_a.gd (x)\n> **h:** Demo: `./gd demo res://tests/show_b.gd`") \
+        == "res://tests/show_b.gd" and demo_cmd("no demo") is None                 # the latest handoff's demo
     assert topics(["CATCH1", "PERF", "TREE5"], t) == [["CATCH1", "TREE5"], ["PERF"]]
     print("ok")
 
@@ -171,6 +284,10 @@ if __name__ == "__main__":
         bar()
     elif cmd == "loop":
         loop(sys.argv[2:] or None)
+    elif cmd == "prep":
+        prep_all()
+    elif cmd == "prep-one":
+        prep_one(*sys.argv[2:5])
     elif cmd == "test":
         test()
     elif cmd in ("next", "all", "topic"):  # bar buttons
