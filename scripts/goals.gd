@@ -37,13 +37,14 @@ func honest_only(day: int) -> bool:
 func finished() -> bool:
 	return step >= LIST.size()
 
-## Goal `i` is met by the park as it is now. The build goals (2, 4) skip buildings at origins in `old`: by default
+## Goal `i` is met by the park as it is now. Goal 0 looks only at gates in `old`; the build goals (2, 4) skip buildings at origins in `old`: by default
 ## the ones already there when the goal's tree node opened.
 func done(i: int, map: ParkMap, sim: ParkSim, old: Variant = null) -> bool:
 	if old == null:
 		old = sim.tree.before.get(ParkTree.DATA["start"].keys()[i], {}) if i < LIST.size() else {}
 	match i:
-		0: return sim._entrance.x >= 0 and not sim.closed.has(sim._entrance)
+		0: return old.keys().any(func(o: Vector2i) -> bool:  # the broken gate itself, not a new one
+			return map.buildings.has(o) and Buildings.get_def(map.buildings[o])["role"] == "entrance" and not sim.closed.has(o))
 		1: return not sim._targets.is_empty()  # something open is reachable from the gate along paths
 		2: return sim._targets.any(func(t: Dictionary) -> bool: return t["role"] == "shop" and not old.has(t["origin"]))  # on a path
 		3: return sim.open

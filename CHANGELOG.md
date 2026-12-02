@@ -12,6 +12,8 @@ and the game shows the latest entry in its "What's new" card.
 - Build missions no longer finish themselves from what's already in your park: "Build a snack cart", "Plant a tree
   beside a path", "6 different building types", "3 different buildings at level 2" and the theme missions count only
   what you build after the mission appears.
+- "Repair the gate" now needs the broken gate repaired; building a second gate no longer finishes it.
+- The "Requires Specialties" link on a stalled building site's card now opens the park tree on the first click.
 
 ### Changed
 - **The park tree says why:** a locked node's card shows the nodes to claim first as small icons (click one to go there), a node
