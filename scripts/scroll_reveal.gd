@@ -41,6 +41,16 @@ var _crowned: Array = []
 var _current := -1
 var _hover: Array[float] = []  # per ribbon, 0..1, eased towards the ribbon under the mouse
 var close_hover := false
+var crown_at := -1  # the ribbon whose crown pops in; crown_k: its scale (0..1, overshooting)
+var crown_k := 1.0:
+	set(v):
+		crown_k = v
+		queue_redraw()
+var new_at := -1  # the ribbon popping in; new_k: how far it has unrolled (0..1, overshooting)
+var new_k := 1.0:
+	set(v):
+		new_k = v
+		queue_redraw()
 var ribbons := 1.0:  # how far the ribbons are unrolled on top of the rollers' gap (0: rolled in under a card)
 	set(v):
 		ribbons = v
@@ -172,9 +182,12 @@ func _ribbon(i: int) -> Rect2:
 	var left := inner_edges().x
 	var label := Palette.FONT_BOLD.get_string_size(str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x if i < _labels.size() else 0.0
 	var fit := label + (18.0 if i < _crowned.size() and _crowned[i] else 0.0) + 34.0  # a long label gets a longer ribbon
-	var w := maxf(RIB_LEN, fit) * float(_state().gap) * ribbons
+	var w := maxf(RIB_LEN, fit) * _unroll(i)
 	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP)
 	return Rect2(left, bottom - RIB_H, w, RIB_H)
+
+func _unroll(i: int) -> float:
+	return float(_state().gap) * ribbons * (new_k if i == new_at else 1.0)
 
 func _close_centre() -> Vector2:
 	return Vector2(inner_edges().y + ROLLER_W / 2.0, _centre().y - _sheet().y / 2.0 - 18.0)
@@ -269,7 +282,7 @@ func _draw_ribbon(i: int) -> void:
 		draw_polyline(PackedVector2Array([Vector2(r.position.x, r.position.y + k), Vector2(rx - k, r.position.y + k),
 			Vector2(rx - notch - k, mid), Vector2(rx - k, r.end.y - k), Vector2(r.position.x, r.end.y - k)]), accent, RIB_ACCENT_W, true)
 	var ink := Palette.INK.lerp(Palette.CLOUD, t)  # dark on grey, light on colour
-	ink.a = clampf((float(_state().gap) * ribbons - 0.75) / 0.25, 0.0, 1.0)  # the label shows once it has unrolled
+	ink.a = clampf((_unroll(i) - 0.75) / 0.25, 0.0, 1.0)  # the label shows once it has unrolled
 	if ink.a <= 0.0:
 		return
 	var x := r.position.x + ROLLER_W / 2.0 + 10.0
@@ -277,8 +290,11 @@ func _draw_ribbon(i: int) -> void:
 		var b := Vector2(x, mid + 6.0)
 		var cc := Palette.shade(Palette.RIBBON_GREY, 0.35).lerp(pair[1], t)  # the crown takes the accent colour
 		cc.a = ink.a
-		draw_colored_polygon(PackedVector2Array([b, b + Vector2(0, -11), b + Vector2(4, -6), b + Vector2(7, -13),
-			b + Vector2(10, -6), b + Vector2(14, -11), b + Vector2(14, 0)]), cc)
+		var s := crown_k if i == crown_at else 1.0  # popping in: grows from its middle
+		var o := b + Vector2(7, -6)
+		if s > 0.05:  # too small to triangulate before that
+			draw_colored_polygon(PackedVector2Array([b, b + Vector2(0, -11), b + Vector2(4, -6), b + Vector2(7, -13),
+				b + Vector2(10, -6), b + Vector2(14, -11), b + Vector2(14, 0)].map(func(p: Vector2) -> Vector2: return o + (p - o) * s)), cc)
 		x += 18.0
 	if i < _labels.size():
 		draw_string(Palette.FONT_BOLD, Vector2(x, mid + 5.0), str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)

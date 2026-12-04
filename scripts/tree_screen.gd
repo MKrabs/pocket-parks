@@ -39,6 +39,8 @@ var _lines := {}  # [from, to] -> Line; from "" = the hub, to "knot:<id>" = into
 var _knots := {}  # id -> Knot
 var _anim := {}  # a claim playing: {id, t, before: id -> state}
 var _switch := {}  # a chapter switch playing: {t, to}
+var _moment := {}  # a chapter finished by the claim playing: {ch, next, t, crowned, next_in, glow}; steps after the claim
+var _finish_text := Label.new()
 var _refresh_in := 0.0
 var _confirm_drop := false
 var _float := Control.new()  # holds the card above the scroll (in screen px), so it can ride a roller
@@ -135,6 +137,22 @@ class Hub extends Node2D:  # the ✦ in the centre with the points to spend
 		var w := Palette.FONT_BOLD.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		draw_string(Palette.FONT_BOLD, Vector2(-w / 2.0, 42), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.STAR)
 
+class Glow extends Node2D:  # chapter finished: a warm ring runs out from the hub, each node glows as it passes
+	var spots: Array = []  # the chapter's node positions
+	var reach := 1.0  # the farthest one's distance
+	var t := 0.0:
+		set(v):
+			t = v
+			queue_redraw()
+	func _draw() -> void:
+		var k := clampf(t / TreeMotion.WAVE_TIME, 0.0, 1.0)
+		if k < 1.0:
+			draw_arc(Vector2.ZERO, lerpf(HUB_R, reach, k), 0.0, TAU, 96, Color(Palette.BUTTER, 0.22 * (1.0 - k)), 16.0, true)
+		for p: Vector2 in spots:
+			var a := TreeMotion.glow(t, p.length() / reach)
+			for j in 3 if a > 0.0 else 0:  # soft: three faint discs, wider each
+				draw_circle(p, TreeNodeView.R * (1.3 + 0.4 * j), Color(Palette.BUTTER, 0.16 * a), true, -1.0, true)
+
 func _ready() -> void:
 	layer = 5
 	sky.screen = self
@@ -160,6 +178,13 @@ func _ready() -> void:
 	_title.add_theme_color_override("font_color", Palette.STAR)
 	_title.position = Vector2(150, 12)  # right of the ribbons
 	sky.add_child(_title)
+	_finish_text.add_theme_font_override("font", Palette.FONT_BOLD)
+	_finish_text.add_theme_font_size_override("font_size", 28)
+	_finish_text.add_theme_color_override("font_color", Palette.BUTTER)
+	_finish_text.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	_finish_text.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_finish_text.modulate.a = 0.0
+	sky.add_child(_finish_text)
 	var box := BuildBar.box(Palette.CREAM, 22)
 	box.set_content_margin_all(22)
 	card.add_theme_stylebox_override("panel", box)
@@ -251,7 +276,7 @@ func back() -> void:
 		close()
 
 func show_chapter(ch: String) -> void:
-	if ch == chapter or not _switch.is_empty() or not ch in sim.tree.chapters():
+	if ch == chapter or not _switch.is_empty() or not _moment.is_empty() or not ch in sim.tree.chapters():
 		return
 	_close_card()
 	# both halves' lengths fixed now: after _build(to) `chapter` is the new one
@@ -274,6 +299,8 @@ func _process(delta: float) -> void:
 	map.position = -sky.global_position  # the map is laid out in screen px; keep its origin on the screen's
 	if not _anim.is_empty():
 		_step_claim(delta)
+	elif not _moment.is_empty():
+		_step_moment(delta)
 	elif not _switch.is_empty():
 		_step_switch(delta)
 	elif _shown and card_id == "" and _queued() >= 0:  # claims made outside the tree play now, one by one
@@ -345,9 +372,19 @@ func _line(from: String, to: String, a: Vector2, b: Vector2) -> void:
 	_layer.add_child(l)
 
 func _tabs() -> void:
-	var chs := sim.tree.chapters()
-	var to: String = _switch.get("to", chapter)
-	scroll.set_tabs(chs.map(chapter_title), chs.map(sim.tree.finished), chs.find(to))
+	var tree: ParkTree = sim.tree if _queued() < 0 else queue[_queued()]["before"]  # a claim still to play: not crowned yet
+	var chs := tree.chapters()
+	var crowned := chs.map(tree.finished)
+	var cur := chs.find(_switch.get("to", chapter))
+	if not _moment.is_empty():  # the crown and the next ribbon wait for their beat
+		crowned[chs.find(_moment["ch"])] = _moment["crowned"]
+		if _moment["crowned"] and _moment["next"] != "":
+			cur = -1  # handing over: the finished ribbon rests grey
+		var n := chs.find(_moment["next"])
+		if not _moment["next_in"] and n >= 0:  # the newest chapter, so the last tab: indices before it hold
+			chs.remove_at(n)
+			crowned.remove_at(n)
+	scroll.set_tabs(chs.map(chapter_title), crowned, cur)
 	var r := 0.0 if card_id != "" else 1.0  # the card covers the ribbons: they roll in under it, and out again
 	if r != scroll.ribbons:
 		Motion.glide(scroll, "ribbons", r)
@@ -403,6 +440,11 @@ func _play(id: String, before: ParkTree, after: ParkTree, pan0: Variant = null) 
 	if to != home:
 		_home = home
 		_glide_view(to, TreeMotion.FOLLOW_TIME)
+	var ch := finishes(before, after, id)
+	if ch != "":
+		var next: Array = after.opened.filter(func(c: String) -> bool: return not c in before.opened)
+		_moment = {"ch": ch, "next": next[0] if not next.is_empty() else "", "t": 0.0, "crowned": false, "next_in": false}
+		_tabs()
 	var dot: Dot = _dots[id]
 	dot.show_as("claimed", after.needs_done(id))
 	Motion.bounce(dot, TreeMotion.CLAIM_POP)
@@ -482,6 +524,50 @@ func _glide_view(v: Dictionary, time: float) -> Tween:
 		map.pan = m0.lerp(m1, k) - d / z, 0.0, 1.0, time)
 	return map._tween
 
+## Chapter finished, after the last claim's motion (TreeMotion's FINISH timing): glow wave and the line, the crown, the
+## next ribbon, then the switch to it.
+func _step_moment(delta: float) -> void:
+	var m := _moment
+	if m["t"] == 0.0:
+		_finish_text.text = "Chapter finished: " + chapter_title(m["ch"])
+		_finish_text.size = Vector2(sky.size.x, 40.0)
+		_finish_text.position = Vector2(0.0, sky.size.y * 0.16)
+		var tw := _finish_text.create_tween()
+		tw.tween_property(_finish_text, "modulate:a", 1.0, TreeMotion.TEXT_IN).from(0.0).set_delay(TreeMotion.TEXT_AT)
+		tw.tween_property(_finish_text, "modulate:a", 0.0, TreeMotion.TEXT_OUT).set_delay(TreeMotion.TEXT_HOLD)
+	m["t"] += delta
+	var t: float = m["t"]
+	if not is_instance_valid(m.get("glow")):  # first step, or a reopen rebuilt the layer
+		var g := Glow.new()
+		g.spots = _pos.values()
+		g.reach = maxf(1.0, _pos.values().map(func(p: Vector2) -> float: return p.length()).max())
+		_layer.add_child(g)
+		_layer.move_child(g, 0)  # under the lines and nodes
+		m["glow"] = g
+	m["glow"].t = t
+	if t >= TreeMotion.CROWN_AT and not m["crowned"]:
+		m["crowned"] = true
+		_tabs()
+		scroll.crown_at = sim.tree.chapters().find(m["ch"])
+		_pop(scroll, "crown_k")
+	if t >= TreeMotion.NEXT_AT and m["next"] != "" and not m["next_in"]:
+		m["next_in"] = true
+		_tabs()
+		scroll.new_at = sim.tree.chapters().find(m["next"])
+		_pop(scroll, "new_k")
+	if t >= TreeMotion.FINISH_END:
+		m["glow"].queue_free()
+		_moment = {}
+		if m["next"] != "":
+			show_chapter(m["next"])
+		else:
+			_tabs()
+
+## `prop` from 0 to 1 with Motion's pop overshoot.
+static func _pop(o: Object, prop: String) -> void:
+	o.set(prop, 0.0)
+	o.create_tween().tween_property(o, prop, 1.0, Motion.POP_TIME).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func _step_switch(delta: float) -> void:
 	_switch["t"] += delta
 	var half: float = _switch["half"]
@@ -529,7 +615,7 @@ func _owner_of(n: Node) -> String:
 # --- the card ---
 
 func _on_sky_click(at: Vector2) -> void:
-	if not _anim.is_empty() or not _switch.is_empty():
+	if not _anim.is_empty() or not _switch.is_empty() or not _moment.is_empty():
 		return
 	var best := ""
 	for id: String in _pos:
@@ -839,6 +925,12 @@ static func hero_x(from: float, to: float, w: float, edges: Vector2) -> float:
 	if to <= from:
 		return clampf(edges.x, to, from)
 	return clampf(edges.y - w, from, to)
+
+## The chapter claim `id` just finished, or "": finished after it, not before. A load replays no claim, so a chapter
+## finished before a save never fires again.
+static func finishes(before: ParkTree, after: ParkTree, id: String) -> String:
+	var ch: String = ParkTree.node(id)["chapter"]
+	return ch if after.finished(ch) and not before.finished(ch) else ""
 
 ## The chapter shown when the tree opens: the most recently opened one.
 static func default_chapter(t: ParkTree) -> String:

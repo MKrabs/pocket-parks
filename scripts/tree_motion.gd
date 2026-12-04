@@ -21,6 +21,22 @@ const FOLLOW_BACK := 0.8  # s it takes to ease back to the view before, once the
 const RING_STEP := 0.14  # chapter switch: s between one ring and the next
 const RING_FADE := 0.3  # s one ring takes to fade
 const LINE_IN := 0.18  # chapter switch, coming in: s a ring's lines take to draw from parent to child
+# Chapter finished, s since the last claim's motion ended: a warm wave runs out from the hub and each node glows as it
+# passes; "Chapter finished: ..." fades in over the sky; the ribbon greys and its crown pops; the next chapter's ribbon
+# pops in; the tree switches to it.
+const WAVE_TIME := 0.9  # s the wave takes from the hub to the farthest node
+const GLOW_TIME := 0.7  # s one node glows (rise and fall)
+const TEXT_AT := 0.2
+const TEXT_IN := 0.4
+const TEXT_HOLD := 2.2
+const TEXT_OUT := 0.5
+const CROWN_AT := 1.1
+const NEXT_AT := 1.7
+const FINISH_END := 2.4  # the switch to the next chapter starts
+
+## A node's glow as the wave passes, 0..1..0; `share` = its distance from the hub over the farthest node's.
+static func glow(t: float, share: float) -> float:
+	return sin(PI * _k(t, share * WAVE_TIME, GLOW_TIME))
 
 static func _k(t: float, at: float, dur: float) -> float:
 	return clampf((t - at) / dur, 0.0, 1.0)
