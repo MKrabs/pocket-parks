@@ -1,6 +1,6 @@
 extends SceneTree
 # A claim whose new nodes land off screen (TF2): the tree is zoomed in on Your park's claimable "Level 3" node, the
-# claim plays, the map zooms out and pans to show the shed it opens, then eases back. Loops every 6 s.
+# claim plays, the map zooms out and pans to centre what it opens, then eases back. Loops every 6 s.
 # ./gd demo res://tests/show_tree_follow.gd
 # Stills: ./gd shot shots/TF2-before.png 1 res://tests/show_tree_follow.gd  (2 = widest, 5 = back)
 
@@ -28,11 +28,7 @@ func _initialize() -> void:
 			sim.tree = ParkTree.of(saved)
 			screen._build("park")
 			screen.map.zoom = 1.8
-			var away := Vector2.ZERO  # look away from the node's children, so they sit off screen
-			for id: String in screen._pos:
-				if NODE in ParkTree.node(id)["parents"]:
-					away += screen._pos[NODE] - screen._pos[id]
-			screen.map.center_on(screen._pos[NODE] + away.normalized() * 110.0, false)
+			screen.map.center_on(screen._pos[NODE] - (screen.sky.get_global_rect().get_center() - screen.map._view() / 2.0) / 1.8, false)  # Level 3 in the sky's middle
 			await create_timer(1.0).timeout
 			screen.claim(NODE)
 			await create_timer(5.0).timeout).call_deferred()

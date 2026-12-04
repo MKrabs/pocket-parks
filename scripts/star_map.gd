@@ -7,6 +7,7 @@ extends Node2D
 # Home or a double click recentres on (0, 0). A press that doesn't move past DRAG_THRESHOLD is a click: `clicked`.
 
 signal clicked(map_pos: Vector2)
+signal handled  # the player dragged, scrolled or zoomed the map: any glide running is dropped
 
 const ZOOM_MIN := 0.5
 const ZOOM_MAX := 2.0
@@ -286,9 +287,12 @@ func _unhandled_input(event: InputEvent) -> void:
 	if mm and _down:
 		_moved = _moved or is_drag(_press, mm.position)
 		if _moved:
+			_by_hand()
 			pan -= mm.relative / zoom
 		return
 	var a := IsoCamera.input_action(event, zoom)
+	if a.pan != Vector2.ZERO or a.zoom != 1.0:
+		_by_hand()
 	if a.pan != Vector2.ZERO:
 		pan += a.pan
 	if a.zoom != 1.0:
@@ -297,3 +301,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		var z0 := zoom
 		zoom = zoom * a.zoom
 		pan = pan_for_zoom(pan, z0, zoom, at, _view())
+
+func _by_hand() -> void:
+	if _tween:
+		_tween.kill()
+	handled.emit()
