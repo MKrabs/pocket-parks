@@ -22,12 +22,13 @@ const MARGIN := 16.0  # parchment band above and below the content
 const RIB_LEN := 96.0  # how far a ribbon reaches over the sheet from the left roller when fully unrolled
 const RIB_H := 32.0
 const RIB_GAP := 8.0
-const RIB_CURRENT := Vector2(28.0, 8.0)  # the current chapter's ribbon: this much longer and taller
-const RIB_HOVER := Vector2(20.0, 10.0)  # a hovered ribbon grows this much more (dock-style; the others ease aside)
-const HOVER_T := 0.14  # s, a ribbon grows (or shrinks back) over this long
+const HOVER_T := 0.14  # s, a hovered ribbon blends from grey to its colour (and back) over this long
+const RIB_ACCENT_INSET := 4.0  # the accent line runs this far inside the ribbon's edge
+const RIB_ACCENT_W := 2.0
 const CLOSE_R := 14.0  # the close ball on the right roller's top finial
 const CLOSE_HOVER := 2.0  # it swells this much under the mouse
-const RIB_COLORS := [Palette.CLAY, Palette.SKY, Palette.MOSS, Palette.BUTTER]
+const RIB_COLORS := [[Palette.RIBBON_RED, Palette.RIBBON_RED_ACCENT], [Palette.RIBBON_BLUE, Palette.RIBBON_BLUE_ACCENT],
+	[Palette.RIBBON_GREEN, Palette.RIBBON_GREEN_ACCENT], [Palette.RIBBON_PLUM, Palette.RIBBON_PLUM_ACCENT]]
 
 var content: Control
 var _back := Control.new()  # parchment, drawn behind the content
@@ -126,12 +127,9 @@ func hover_at(p: Vector2, dt: float) -> void:
 		close_hover = c
 		queue_redraw()
 
-## Extra length (x) and height (y) of ribbon `i`, given the current chapter and how far it is hovered (0..1).
-static func rib_size(i: int, current: int, hover: float) -> Vector2:
-	var s := Vector2(0.0, RIB_H)
-	if i == current:
-		s += RIB_CURRENT
-	return s + RIB_HOVER * smoothstep(0.0, 1.0, hover)
+## How far ribbon `i` shows its colour (0 = grey, 1 = full colour): the current chapter always, others as hovered (0..1).
+static func rib_tint(i: int, current: int, hover: float) -> float:
+	return 1.0 if i == current else smoothstep(0.0, 1.0, hover)
 
 func _state() -> Dictionary:
 	return at(_t, _opening)
@@ -168,26 +166,15 @@ func set_tabs(labels: Array, crowned: Array, current: int) -> void:
 	_current = current
 	queue_redraw()
 
-func _size(i: int) -> Vector2:
-	return rib_size(i, _current, _hover[i] if i < _hover.size() else 0.0)
-
 ## The visible part of ribbon `i`, stacked bottom-up: it unrolls rightwards off the left roller as the rollers part.
-## The stack stays centred where plain ribbons would sit, so a grown one pushes its neighbours aside both ways.
 func _ribbon(i: int) -> Rect2:
 	var c := _centre()
 	var left := inner_edges().x
 	var label := Palette.FONT_BOLD.get_string_size(str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15).x if i < _labels.size() else 0.0
 	var fit := label + (18.0 if i < _crowned.size() and _crowned[i] else 0.0) + 34.0  # a long label gets a longer ribbon
-	var sz := _size(i)
-	var w := (maxf(RIB_LEN, fit) + sz.x) * float(_state().gap) * ribbons
-	var grown := 0.0
-	var below := 0.0
-	for j in _labels.size():
-		grown += _size(j).y - RIB_H
-		if j < i:
-			below += _size(j).y - RIB_H
-	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP) + grown / 2.0 - below
-	return Rect2(left, bottom - sz.y, w, sz.y)
+	var w := maxf(RIB_LEN, fit) * float(_state().gap) * ribbons
+	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP)
+	return Rect2(left, bottom - RIB_H, w, RIB_H)
 
 func _close_centre() -> Vector2:
 	return Vector2(inner_edges().y + ROLLER_W / 2.0, _centre().y - _sheet().y / 2.0 - 18.0)
@@ -266,29 +253,35 @@ func _draw_ribbon(i: int) -> void:
 	r.position.x -= ROLLER_W / 2.0  # the root stays wound inside the roller
 	r.size.x += ROLLER_W / 2.0
 	var crowned: bool = i < _crowned.size() and _crowned[i]
-	var col: Color = Palette.STONE if crowned else RIB_COLORS[i % RIB_COLORS.size()]
+	var pair: Array = RIB_COLORS[i % RIB_COLORS.size()]
+	var t := rib_tint(i, _current, _hover[i] if i < _hover.size() else 0.0)
+	var col: Color = Palette.RIBBON_GREY.lerp(pair[0], t)
+	var accent: Color = Palette.RIBBON_GREY_ACCENT.lerp(pair[1], t)
 	var rx := r.end.x
 	var mid := r.position.y + r.size.y / 2.0
-	var notch := minf(10.0 * r.size.y / RIB_H, r.size.x)
-	var fs := int(round(15.0 + (r.size.y - RIB_H) / 4.0))  # the label grows a little with the ribbon
+	var notch := minf(10.0, r.size.x)
 	var tail := PackedVector2Array([r.position, Vector2(rx, r.position.y), Vector2(rx - notch, mid), Vector2(rx, r.end.y),
 		Vector2(r.position.x, r.end.y)])
 	draw_colored_polygon(tail, col)
 	draw_rect(Rect2(r.position.x, r.end.y - 5.0, r.size.x - notch, 5.0), Palette.shade(col, 0.12))  # soft underside
-	var ink := Palette.INK
+	var k := RIB_ACCENT_INSET
+	if r.size.x > ROLLER_W / 2.0 + notch + 2.0 * k:  # the accent line, open at the roller end where the ribbon is wound
+		draw_polyline(PackedVector2Array([Vector2(r.position.x, r.position.y + k), Vector2(rx - k, r.position.y + k),
+			Vector2(rx - notch - k, mid), Vector2(rx - k, r.end.y - k), Vector2(r.position.x, r.end.y - k)]), accent, RIB_ACCENT_W, true)
+	var ink := Palette.INK.lerp(Palette.CLOUD, t)  # dark on grey, light on colour
 	ink.a = clampf((float(_state().gap) * ribbons - 0.75) / 0.25, 0.0, 1.0)  # the label shows once it has unrolled
 	if ink.a <= 0.0:
 		return
 	var x := r.position.x + ROLLER_W / 2.0 + 10.0
 	if crowned:
 		var b := Vector2(x, mid + 6.0)
-		var cc := Palette.shade(Palette.STONE, 0.35)
+		var cc := Palette.shade(Palette.RIBBON_GREY, 0.35).lerp(pair[1], t)  # the crown takes the accent colour
 		cc.a = ink.a
 		draw_colored_polygon(PackedVector2Array([b, b + Vector2(0, -11), b + Vector2(4, -6), b + Vector2(7, -13),
 			b + Vector2(10, -6), b + Vector2(14, -11), b + Vector2(14, 0)]), cc)
 		x += 18.0
 	if i < _labels.size():
-		draw_string(Palette.FONT_BOLD, Vector2(x, mid + fs / 3.0), str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, fs, ink)
+		draw_string(Palette.FONT_BOLD, Vector2(x, mid + 5.0), str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
 
 ## The right roller's top finial is a bigger ball with a ×: the way out (Esc and P work too).
 func _draw_close(shadow: Color) -> void:

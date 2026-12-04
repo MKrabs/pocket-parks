@@ -35,6 +35,19 @@ const SHOEBILL := Color("#A9B5BF")
 const PUFFIN := Color("#6F6B73")
 const HORNBILL := Color("#6A635F")
 
+# The park tree's chapter ribbons: stronger than the rest, each with an accent line inset along its edge. A ribbon
+# that is neither current nor hovered rests in RIBBON_GREY.
+const RIBBON_RED := Color("#C25B4A")
+const RIBBON_RED_ACCENT := Color("#F2C65E")
+const RIBBON_BLUE := Color("#4A6FA5")
+const RIBBON_BLUE_ACCENT := Color("#F4DFA8")
+const RIBBON_GREEN := Color("#4F8A5B")
+const RIBBON_GREEN_ACCENT := Color("#EED37A")
+const RIBBON_PLUM := Color("#8A5A86")
+const RIBBON_PLUM_ACCENT := Color("#F0B8A2")
+const RIBBON_GREY := Color("#BDB6AA")
+const RIBBON_GREY_ACCENT := Color("#DDD7CC")
+
 ## Faces of an extruded iso shape: top is the base colour, sides get darker.
 static func shade(c: Color, amount: float) -> Color:
 	return c.darkened(amount)

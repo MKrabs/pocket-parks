@@ -1,7 +1,7 @@
 extends SceneTree
-# The scroll's dock-style ribbons and its close ball: the scroll opens, the mouse hovers each ribbon in turn (it grows,
-# its neighbours ease aside), then moves to the × on the right roller's top finial and clicks it; the scroll closes and
-# opens again, in a loop. "Zoo" is the current chapter (the longer, taller ribbon).
+# The scroll's ribbons and its close ball: the scroll opens, the mouse hovers each ribbon in turn (it blends from grey
+# to its colour, then back), then moves to the × on the right roller's top finial and clicks it; the scroll closes and
+# opens again, in a loop. "Zoo" is the current chapter (always in colour); "Neutral" is crowned.
 # ./gd demo res://tests/show_scroll_dock.gd
 # Still frames: SCROLL_HOVER=<ribbon index, or close> ./gd shot shots/TF4-x.png 1 res://tests/show_scroll_dock.gd
 
