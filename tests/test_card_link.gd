@@ -40,4 +40,17 @@ func _initialize() -> void:
 		await process_frame
 	ok(got == ["unlock"], "the click on the link goes through (%s)" % [got])
 	ok(main.tree_screen.is_open(), "and opens the park tree")
+	# TF5: Specialties sits in Your park, not open yet: the tree peeks at it, read-only, on its card
+	var ts: TreeScreen = main.tree_screen
+	ok(ts.chapter == "park" and ts.peek(), "it shows Your park, not open yet (%s)" % ts.chapter)
+	ok(ts.card.visible and ts.card_id == main.card.link_node, "on the node's card (%s)" % ts.card_id)
+	ok(TreeScreen.card_info(main.sim.tree, ts.card_id, 0)["waits"] == ["start_book"], "whose Claim first row shows what opens the chapter")
+	await process_frame
+	ok(not _has_button(ts.card, "Claim") and not _has_button(ts.card, "Locked") and not _has_button(ts.card, "Pin"),
+		"nothing to claim, buy or pin in a closed chapter")
 	done()
+
+func _has_button(n: Node, text: String) -> bool:
+	if n is Button and n.text == text:
+		return true
+	return n.get_children().any(func(c: Node) -> bool: return _has_button(c, text))

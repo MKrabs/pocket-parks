@@ -12,6 +12,10 @@ func done() -> void:
 func _initialize() -> void:
 	var t := ParkTree.new()
 	ok(TreeScreen.default_chapter(t) == "start", "a new park shows A fresh start")
+	var peek := TreeScreen.card_info(t, "park_spec", 0)  # Your park not open yet: the card says what opens it
+	ok(peek["waits"] == ["start_book"] and not peek["one_of"] and peek["needs"].is_empty(), "closed chapter: claim first %s" % [peek["waits"]])
+	ok(TreeScreen.openers("zoo").size() > 1 and TreeScreen.card_info(t, "zoo_gate", 0)["one_of"],
+		"a theme opens from any theme pick")
 	t.opened.append("park")
 	ok(TreeScreen.default_chapter(t) == "park" and TreeScreen.chapter_title("park") == "Your park"
 		and TreeScreen.chapter_title("zoo") == "Zoo", "the newest chapter shows; titles")

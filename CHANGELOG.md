@@ -14,6 +14,8 @@ and the game shows the latest entry in its "What's new" card.
   what you build after the mission appears.
 - "Repair the gate" now needs the broken gate repaired; building a second gate no longer finishes it.
 - The "Requires Specialties" link on a stalled building site's card now opens the park tree on the first click.
+- A link or locked build button that points into a chapter you haven't opened yet now shows that chapter, greyed out
+  and read-only, on the node's card, with what to claim first to open it.
 
 ### Changed
 - **The park tree says why:** a locked node's card shows the nodes to claim first as small icons (click one to go there), a node
