@@ -133,7 +133,7 @@ func _initialize() -> void:
 	screen.open_card("park_lv2")
 	ok(screen.card.visible and screen.card_id == "park_lv2", "a node's card")
 	screen.claim("park_lv2")
-	ok("park_lv2" in s2.tree.claimed and not screen.card.visible and s2.tree.points == 0, "claimed from the screen")
+	ok("park_lv2" in s2.tree.claimed and screen.card_id == "" and s2.tree.points == 0, "claimed from the screen")
 	screen._step_claim(TreeMotion.CLAIM_END)
 	ok(screen._anim.is_empty() and screen._dots["park_shed2"].state == "open"
 		and screen._lines[["park_lv2", "park_shed2"]].mode == "lit", "the child opens, its line is lit")
@@ -153,6 +153,32 @@ func _initialize() -> void:
 	screen.back()
 	await create_timer(Motion.BAR_TIME + 0.1).timeout
 	ok(is_equal_approx(screen.scroll.ribbons, 1.0), "ribbons out again (%.2f)" % screen.scroll.ribbons)
+	ok(not screen.card.visible, "the card is gone after its close motion")
+
+	# a narrow card, as tall as its content; the map pans the node into its half and back on close
+	screen.open()
+	var home: Vector2 = screen.map.pan
+	screen.open_card("park_spec")
+	await create_timer(0.6).timeout
+	ok(screen.card.size.x <= TreeScreen.CARD_W and screen.card.size.y < screen.card_rect(true).size.y - 40.0
+		and screen.map.pan.distance_to(home) > 10.0, "a fitted card (%s in %s); the map panned (%s → %s)" % [screen.card.size, screen.card_rect(true).size, home, screen.map.pan])
+	screen.back()
+	ok(screen.card.visible and screen.card_id == "", "closed at once, still fading out")
+	await create_timer(0.6).timeout
+	ok(not screen.card.visible and screen.map.pan.distance_to(home) < 1.0, "out, and the map panned back")
+
+	# an unpinned row slides out of the pin bar, then its gap closes
+	var bar := PinBar.new()
+	root.add_child(bar)
+	s2.tree.pins.clear()
+	s2.tree.pin("park_spec")
+	bar.show_pins(s2.tree)
+	s2.tree.unpin("park_spec")
+	bar.show_pins(s2.tree)
+	ok(bar.get_child_count() == 1, "the unpinned row stays to leave")
+	await create_timer(PinBar.OUT_TIME + PinBar.CLOSE_TIME + 0.2).timeout
+	ok(bar.get_child_count() == 0, "then it's gone")
+	bar.queue_free()
 
 	# the first catch waits while the tree is up, and plays once it closes
 	var fc := FirstCatch.new()

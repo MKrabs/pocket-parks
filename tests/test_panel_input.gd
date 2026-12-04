@@ -89,7 +89,7 @@ func _initialize() -> void:
 	for i in 20:
 		await process_frame
 	await click(Vector2(20, 700))
-	ok(not screen.card.visible, "a click outside closes the pin card")
+	ok(screen.card_id == "", "a click outside closes the pin card")
 	screen.open()
 	screen.open_card("start_gate")
 	ok(screen.card.visible and not screen._back.visible, "the tree's own card isn't modal: a click picks another node")

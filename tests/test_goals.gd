@@ -39,7 +39,7 @@ func _initialize() -> void:
 		screen.claim(id)
 		main._tick_goals(0.0)
 		ok(g.step == at + 1 and sim.money == m + money, "%s claimed, paid $%d (step %d, $%d)" % [what, money, g.step, sim.money - m])
-		ok(not screen.card.visible and not screen.is_open() and screen.queue.back()["id"] == id, "%s: its fuse waits for the tree" % what)
+		ok(screen.card_id == "" and not screen.is_open() and screen.queue.back()["id"] == id, "%s: its fuse waits for the tree" % what)
 		ok(not id in sim.tree.pins, "%s: unpinned" % what)
 		main._tick_goals(0.0)
 		ok(g.step == at + 1, "%s moves on once" % what)
