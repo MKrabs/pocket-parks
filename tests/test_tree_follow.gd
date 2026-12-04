@@ -11,10 +11,13 @@ func done() -> void:
 const VIEW := Vector2(1280, 720)
 const SKY := Rect2(100, 40, 1080, 640)  # the sky inside the scroll, screen px
 
-func shows(v: Dictionary, r: Rect2) -> bool:
-	var a: Vector2 = (r.position - v["pan"]) * v["zoom"] + VIEW / 2.0
-	var b: Vector2 = (r.end - v["pan"]) * v["zoom"] + VIEW / 2.0
-	return SKY.grow(0.01).has_point(a) and SKY.grow(0.01).has_point(b)
+const LOW := Rect2(100, 160, 1080, 520)  # a sky below the viewport's centre (centre 640, 420), like the tree's scroll
+
+func screen(v: Dictionary, p: Vector2) -> Vector2:
+	return (p - v["pan"]) * v["zoom"] + VIEW / 2.0
+
+func shows(v: Dictionary, r: Rect2, sky := SKY) -> bool:
+	return sky.grow(0.01).has_point(screen(v, r.position)) and sky.grow(0.01).has_point(screen(v, r.end))
 
 func _initialize() -> void:
 	var f := TreeScreen.follow_view
@@ -35,4 +38,13 @@ func _initialize() -> void:
 	var huge := Rect2(0, 0, 4000, 200)
 	v = f.call(Vector2(-300, 0), 1.0, huge, SKY, VIEW)
 	ok(v["zoom"] == StarMap.ZOOM_MIN and v["pan"].x == 2000.0, "past the 0.5× floor: centred on it: %s" % v)
+	# offset sky: the zoom pivots on the sky's centre, so the map point there stays put
+	var start := {"pan": Vector2.ZERO, "zoom": 1.0}
+	var mid := (LOW.get_center() - VIEW / 2.0) / 1.0  # map point at the sky centre: (0, 60)
+	var side := Rect2(300, 0, 500, 100)
+	v = f.call(Vector2.ZERO, 1.0, side, LOW, VIEW)
+	ok(is_equal_approx(v["zoom"], 540.0 / 800.0) and shows(v, side, LOW)
+		and screen(v, mid).is_equal_approx(screen(start, mid)),
+		"offset sky: zooms around the sky's centre, not the viewport's: %s" % v)
+	ok(f.call(Vector2.ZERO, 1.0, Rect2(-100, 0, 200, 150), LOW, VIEW) == start, "offset sky, fits: no move")
 	done()
