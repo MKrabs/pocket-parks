@@ -4,9 +4,11 @@ extends SceneTree
 # switch chapters (the onion).
 # ./gd demo res://tests/show_tree.gd
 # Stills: ./gd shot shots/TREE2.png 2 res://tests/show_tree.gd   CARD=<node id> opens its card, CH=<chapter> shows it,
-# SWITCH=1 switches chapters every 3 s, CARDS=1 opens and closes a card (the ribbons roll in and out, a second pin
+# SWITCH=1 switches chapters every 10 s, CARDS=1 opens and closes a card (the ribbons roll in and out, a second pin
 # click does nothing),
 # CLAIM=<node id> claims it at once (CH=park CLAIM=park_lv3 at 1 s: the fuse burning to the 3rd shed's lock).
+
+const MAIN := preload("res://main.gd")  # for SHOW_HOLD
 
 func _initialize() -> void:
 	RenderingServer.set_default_clear_color(Palette.CREAM)
@@ -36,22 +38,22 @@ func _initialize() -> void:
 		if OS.get_environment("CARDS") != "":
 			_cards(screen)).call_deferred()
 
-## CARDS=1: a card opens (the ribbons roll in under it), its pin is clicked again 1 s later (no second pop), it closes
-## at 2 s (the ribbons roll back out); every 3 s.
+## CARDS=1: a card opens (the ribbons roll in under it), its pin is clicked again a hold later (no second pop), it
+## closes a hold after that (the ribbons roll back out); one step every SHOW_HOLD (10) s.
 func _cards(screen: TreeScreen) -> void:
 	while true:
-		await create_timer(1.0).timeout
+		await create_timer(MAIN.SHOW_HOLD).timeout
 		screen.open_pin("park_lv2")
-		await create_timer(1.0).timeout
+		await create_timer(MAIN.SHOW_HOLD).timeout
 		screen.open_pin("park_lv2")
-		await create_timer(1.0).timeout
+		await create_timer(MAIN.SHOW_HOLD).timeout
 		screen.back()
 
-## SWITCH=1: Zoo (4 rings) → Your park (7) → A fresh start (6) → Zoo ..., one switch every 3 s.
+## SWITCH=1: Zoo (4 rings) → Your park (7) → A fresh start (6) → Zoo ..., one switch every SHOW_HOLD (10) s.
 func _cycle(screen: TreeScreen) -> void:
 	var order := ["park", "start", "zoo"]
 	var i := 0
 	while true:
-		await create_timer(3.0).timeout
+		await create_timer(MAIN.SHOW_HOLD).timeout
 		screen.show_chapter(order[i % 3])
 		i += 1

@@ -1,9 +1,8 @@
 extends SceneTree
 # Back home, a thief we sent got away from Hana's park: the notice slides in and its bubble pops. It closes itself
-# every CYCLE s (as if clicked) and comes back, so it loops.
+# every SHOW_HOLD (10) s (as if clicked) and comes back, so it loops.
 # ./gd shot shots/TREE5.png 2 res://tests/show_got_away.gd
 
-const CYCLE := 4.0
 var main: Node2D
 var _t := 0.0
 
@@ -18,7 +17,7 @@ func _process(delta: float) -> bool:
 	if sim and not main.got_away.is_open():
 		sim.tree.got_away = false
 		sim.tree.escaped("Hana")
-	if _t >= CYCLE:
+	if _t >= main.SHOW_HOLD:
 		_t = 0.0
 		main.got_away.close()
 	return false

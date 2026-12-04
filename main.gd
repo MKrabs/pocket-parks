@@ -61,8 +61,10 @@ var _struck := false    # we did a crime in person this (live) visit: Back home 
 var _walking_out := false
 var _present: Array = []  # names of the characters in our park but ours, last frame (arrive / leave toasts)
 var goals := Goals.new()  # first-start goals; all done for tests, shots and saves from before them
+const SHOW_HOLD := 10.0  # s a tests/show_*.gd script holds each step before the next change, so the owner can watch it
 const LINE_EVERY := 20.0  # s between repeats of the caretaker's line while a goal waits
 const KEEPER_AT := Vector2(0.0, 2.0)  # the caretaker stands beside the gate, off the path (cells)
+var ask_name := true  # claiming the gate asks for the park's name; off in show scripts (the park counts as named)
 var _line_in := 1.0  # s until the caretaker says the current goal's line
 
 ## T (debug) cycles the active theme (park → zoo → festival → cinema → amusement → conference): a theme shows its whole
@@ -133,6 +135,8 @@ func _unhandled_input(event: InputEvent) -> void:
 
 func _ready() -> void:
 	zoo.map.start_small()
+	var runner: Script = get_tree().get_script()
+	ask_name = runner == null or not runner.resource_path.begins_with("res://tests/show_")
 	grid.map = zoo.map
 	add_child(grid)
 	if get_tree().current_scene == self and not OS.has_feature("movie"):
@@ -384,7 +388,7 @@ func _tick_goals(delta: float) -> void:
 		return
 	var was := goals.step
 	if goals.follow(sim.tree):
-		if was == 0:
+		if was == 0 and ask_name:
 			open_identity("Name your park")
 		_goal_changed()
 		return
