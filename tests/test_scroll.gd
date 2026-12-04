@@ -28,6 +28,13 @@ func _init() -> void:
 	for t in [0.0, 0.2, R, 0.7, END]:
 		ok(ScrollReveal.at(t, false) == ScrollReveal.at(END - t, true), "close mirrors open at %s" % t)
 
+	ok(ScrollReveal.rib_tint(1, 0, 0.0) == 0.0, "a plain ribbon: grey")
+	ok(ScrollReveal.rib_tint(0, 0, 0.0) == 1.0, "the current ribbon: full colour")
+	ok(ScrollReveal.rib_tint(1, 0, 1.0) == 1.0, "a hovered ribbon: full colour")
+	ok(ScrollReveal.rib_tint(0, 0, 0.3) == 1.0, "the current one stays coloured whatever the hover")
+	var mid_t := ScrollReveal.rib_tint(1, 0, 0.5)
+	ok(mid_t > 0.0 and mid_t < 1.0, "half hovered: in between")
+
 	var s := ScrollReveal.new(Control.new())
 	s.size = Vector2(1280, 720)
 	root.add_child(s)
@@ -48,8 +55,29 @@ func _init() -> void:
 	var y0 := 360.0 + 720 * ScrollReveal.SHEET_H / 2.0 - 40.0 - ScrollReveal.RIB_H / 2.0
 	ok(s.tab_at(Vector2(x, y0)) == 0, "bottom ribbon is tab 0")
 	ok(s.tab_at(Vector2(x, y0 - ScrollReveal.RIB_H - ScrollReveal.RIB_GAP)) == 1, "next one up is tab 1")
-	ok(s.tab_at(Vector2(edges.x + ScrollReveal.RIB_LEN + ScrollReveal.RIB_CURRENT + 5.0, y0)) == -1, "past the ribbon end is no tab")
+	ok(s.tab_at(Vector2(edges.x + ScrollReveal.RIB_LEN + 5.0, y0)) == -1, "past the ribbon end is no tab")
 	ok(s.tab_at(Vector2(640, 360)) == -1, "the sheet is no tab")
+	var r0 := s._ribbon(0)
+	var r1 := s._ribbon(1)
+	var r2 := s._ribbon(2)
+	s.hover_at(r1.get_center(), 0.05)
+	ok(s._hover[1] > 0.0 and s._hover[1] < 1.0 and s._hover[2] == 0.0, "hover blends in over time, only under the mouse")
+	s.hover_at(r1.get_center(), 1.0)
+	ok(s._hover[1] == 1.0, "hover settles fully coloured")
+	ok(s._ribbon(0) == r0 and s._ribbon(1) == r1 and s._ribbon(2) == r2, "hover changes colour only, no size or place")
+	s.hover_at(Vector2(640, 360), 1.0)
+	ok(s._hover[1] == 0.0, "mouse gone: back to grey")
+	var cp := s._close_centre()
+	s.hover_at(cp, 0.0)
+	ok(s.close_hover, "the close ball lights under the mouse")
+	var asked := [false]
+	s.close_pressed.connect(func() -> void: asked[0] = true)
+	var hit := InputEventMouseButton.new()
+	hit.button_index = MOUSE_BUTTON_LEFT
+	hit.pressed = true
+	hit.position = cp
+	s._gui_input(hit)
+	ok(asked[0], "clicking the close ball emits close_pressed")
 	var got := [-1]
 	s.tab_pressed.connect(func(i: int) -> void: got[0] = i)
 	var click := InputEventMouseButton.new()

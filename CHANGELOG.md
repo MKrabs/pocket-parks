@@ -6,6 +6,10 @@ and the game shows the latest entry in its "What's new" card.
 
 ## [Unreleased]
 
+### Changed
+- The park tree's chapter ribbons: the current chapter's ribbon shows its strong colour with an accent line along
+  its edge, the others rest in grey and fade into their colour under the mouse. A round × on the scroll's top-right knob closes it (Esc and P still work).
+
 ### Fixed
 - Six park tree missions can now be finished: Hire a guard, 10 lovely strolls in a day, 200 guests in a day,
   $500 in fines, Visit a park (bot parks count) and Send 5 guests.

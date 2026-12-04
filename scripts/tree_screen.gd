@@ -138,6 +138,7 @@ func _ready() -> void:
 	sky.clip_contents = true
 	scroll = ScrollReveal.new(sky)
 	scroll.tab_pressed.connect(func(i: int) -> void: show_chapter(sim.tree.chapters()[i]))
+	scroll.close_pressed.connect(close)
 	scroll.closed.connect(func() -> void:
 		map.process_mode = Node.PROCESS_MODE_DISABLED
 		closed.emit())
