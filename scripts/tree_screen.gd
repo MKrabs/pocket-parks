@@ -310,7 +310,7 @@ func _build(ch: String) -> void:
 		_layer.add_child(dot)
 	map.bounds = r.grow(RING_GAP)
 	map.keep_clear.assign(_pos.values())
-	_title.text = chapter_title(ch) + (" · not open yet" if peek() else "")
+	_title.text = chapter_title(ch) + (" · chapter locked (preview)" if peek() else "")
 	_layer.modulate.a = 0.5 if peek() else 1.0
 	refresh()
 	_tabs()

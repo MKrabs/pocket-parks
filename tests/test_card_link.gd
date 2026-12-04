@@ -43,6 +43,7 @@ func _initialize() -> void:
 	# TF5: Specialties sits in Your park, not open yet: the tree peeks at it, read-only, on its card
 	var ts: TreeScreen = main.tree_screen
 	ok(ts.chapter == "park" and ts.peek(), "it shows Your park, not open yet (%s)" % ts.chapter)
+	ok(ts._title.text.ends_with("· chapter locked (preview)"), "the title says it's a preview (%s)" % ts._title.text)
 	ok(ts.card.visible and ts.card_id == main.card.link_node, "on the node's card (%s)" % ts.card_id)
 	ok(TreeScreen.card_info(main.sim.tree, ts.card_id, 0)["waits"] == ["start_book"], "whose Claim first row shows what opens the chapter")
 	await process_frame
