@@ -362,6 +362,7 @@ func _fill_blacklist() -> void:
 func set_identity(park: String, c: Color) -> void:
 	park_name.text = park
 	colour = c
+	park_name.add_theme_color_override("font_color", Palette.shade(c, 0.45))  # TEMP showcase: delete this line to revert to INK
 	_dot.queue_redraw()
 
 ## Who is in our park in person (Net.others): the chip under the money shows their dots and "2 visiting", or
