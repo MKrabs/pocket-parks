@@ -277,7 +277,8 @@ static func guest_title(g: Dictionary) -> String:
 	return "Wanted guest" if g["wanted"] else "Guest"  # hidden actors look like everyone else
 
 func _process(_delta: float) -> void:
-	link.visible = false  # only a stalled building site shows it (_building)
+	if origin == GridView.NONE:
+		link.visible = false  # only a stalled building site shows it (_building); hiding it each frame drops clicks
 	hab.visible = origin != GridView.NONE and map.habitats.has(origin)
 	if origin != GridView.NONE:
 		if not map.buildings.has(origin):

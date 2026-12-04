@@ -49,6 +49,14 @@ func _initialize() -> void:
 	sim.tree.update(map, sim)
 	ok(sim.tree.state_of("start_gate") == "open", "goal 1 waits for the repair")
 	ok(g.line(map, sim) == Goals.LIST[0]["line"], "before the repair the caretaker talks about the gate")
+	var spare := Vector2i(2, 2)  # a second, new gate doesn't repair the broken one
+	map.buildings[spare] = "park_gate"  # straight in: placing would need money, land and the tree
+	sim.load_map(map)
+	sim.tree.update(map, sim)
+	ok(sim.tree.state_of("start_gate") == "open" and g.line(map, sim) == Goals.LIST[0]["line"],
+		"a second gate doesn't finish 'Repair the gate' (%s)" % sim.tree.state_of("start_gate"))
+	map.buildings.erase(spare)
+	sim.load_map(map)
 	sim.repair(gate)
 	claim.call("repair", "start_gate", 100)
 	ok(main.identity.is_open() and main.identity._head.text == "Name your park", "then the identity card asks for the park's name")
