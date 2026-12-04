@@ -50,13 +50,18 @@ static func _blob(at: Vector2, half: Vector2, angle: float, n := 4.0) -> PackedV
 	return Transform2D(angle, at) * Squircle.points(Vector2.ZERO, half, n, 24)
 
 static func draw_node(ci: CanvasItem, at: Vector2, kind: String, state: String, icon: String, badge: String,
-		done: int, total: int, t: float, lock := true, pts := Vector2i.ZERO) -> void:
+		done: int, total: int, t: float, lock := true, pts := Vector2i.ZERO, sel := 0.0) -> void:
 	if state == "hidden":  # a faint small icon, like a star not yet joined
 		ci.draw_circle(at, R * 0.55, Color(Palette.STAR, 0.05), true, -1.0, true)
 		draw_icon(ci, icon, at, R * 0.32, Color(Palette.STAR, 0.4))
 		return
 	var r := R
 	var shape := _shape(kind, at, r)
+	if sel > 0.0:  # selected (its card is open): a soft red halo under the node, `sel` 0..1 fades it with the card
+		for i in 3:
+			ci.draw_colored_polygon(_shape(kind, at, r + 8 + i * 6), Color(Palette.SELECT, sel * (0.22 - i * 0.06)))
+		# and a red ring just outside the rim (drawn first, so the dots, lock and badge stay on top of it)
+		ci.draw_polyline(_closed(_shape(kind, at, r + 5)), Color(Palette.SELECT, sel), 3.0, true)
 	match state:
 		"locked":
 			ci.draw_colored_polygon(shape, Palette.NIGHT.lightened(0.06))

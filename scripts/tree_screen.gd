@@ -69,6 +69,11 @@ class Dot extends Node2D:  # one node; redraws itself every frame only while cla
 	var lock := true
 	var pts := Vector2i.ZERO  # the ✦ need's progress (ParkTree.points_need)
 	var t := 0.0
+	var sel := 0.0:  # 0..1, the red "selected" glow; TreeScreen._glow fades it with the card
+		set(v):
+			sel = v
+			queue_redraw()
+	var tw: Tween
 	func show_as(s: String, n: Vector2i, with_lock := true, p := Vector2i.ZERO) -> void:
 		if s != state or n != Vector2i(done, total) or with_lock != lock or p != pts:
 			state = s
@@ -82,7 +87,7 @@ class Dot extends Node2D:  # one node; redraws itself every frame only while cla
 			t += delta
 			queue_redraw()
 	func _draw() -> void:
-		TreeNodeView.draw_node(self, Vector2.ZERO, d["kind"], state, d["icon"], d["badge"], done, total, t, lock, pts)
+		TreeNodeView.draw_node(self, Vector2.ZERO, d["kind"], state, d["icon"], d["badge"], done, total, t, lock, pts, sel)
 
 class Line extends Node2D:  # mode: "" (not drawn), lit, fuse, burn (spark at k), reveal (drawing in to k)
 	var a: Vector2
@@ -231,6 +236,7 @@ func open_in_tree() -> void:
 	_pan_home = map.pan
 	map.center_on(_pos[id] - Vector2((1.0 if right else -1.0) * sky.size.x / 4.0 / map.zoom, 0.0), false)
 	_fill_card()
+	_glow()
 
 ## Esc: the card first, then the scroll.
 func back() -> void:
@@ -509,6 +515,7 @@ func open_card(id: String) -> void:
 	map.center_on(_pos[id] - Vector2((1.0 if right else -1.0) * sky.size.x / 4.0 / map.zoom, 0.0))
 	_show_card(1.0 if right else 0.0)
 	_tabs()
+	_glow()
 
 ## The card's place in the open tree, in screen px: the half of the sky away from its node (`right`: node right),
 ## at most CARD_W wide and centred in it. The height is the half's; the card itself is as tall as its content.
@@ -570,6 +577,18 @@ func _close_card() -> void:
 	_card_tw.tween_property(card, "scale", Vector2.ONE * CARD_FROM, CARD_OUT)
 	_card_tw.tween_property(card, "modulate:a", 0.0, CARD_OUT).set_trans(Tween.TRANS_LINEAR)
 	_card_tw.chain().tween_callback(card.hide)
+	_glow()
+
+## The open card's node glows red; it fades in with the card (CARD_IN) and out with it (CARD_OUT), the others out.
+func _glow() -> void:
+	for id: String in _dots:
+		var dot: Dot = _dots[id]
+		var to := 1.0 if id == card_id and not pin_mode else 0.0
+		if dot.sel != to:
+			if dot.tw:
+				dot.tw.kill()
+			dot.tw = dot.create_tween()
+			dot.tw.tween_property(dot, "sel", to, CARD_IN if to > 0.0 else CARD_OUT)
 
 func _fill_card() -> void:
 	if card_id == "":  # closed before a deferred refill
