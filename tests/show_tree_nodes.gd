@@ -1,9 +1,15 @@
 extends SceneTree
 # Showcase: tree nodes on the night sky (the real StarMap). Rows = kind (round "do", squircle "buy") x the five states, dots vs. chip,
-# edges lit and unlit, an "all of" knot each way, and every icon with a badge. Claimable pulses.
+# edges lit and unlit, an "all of" knot each way, every icon with a badge, and each state plain next to selected (red
+# halo + ring, TF8). Claimable pulses.
 # ./gd shot shots/TREE10.png 1 res://tests/show_tree_nodes.gd
 
 const STATES := ["hidden", "locked", "open", "claimable", "claimed"]
+const SEL_STATES := ["locked", "open", "claimable", "claimed"]
+const SEL_X := 580.0  # the selected row: pairs (plain, selected) SEL_PAIR apart, one pair per SEL_STEP
+const SEL_Y := 360.0
+const SEL_STEP := 170.0
+const SEL_PAIR := 78.0
 
 class Pulse extends Node2D:  # the claimable nodes, the only ones that move: redrawn every frame
 	var t := 0.0
@@ -15,6 +21,9 @@ class Pulse extends Node2D:  # the claimable nodes, the only ones that move: red
 			TreeNodeView.draw_node(self, Vector2(390, 100 + k * 100), ["do", "buy"][k], "claimable", ["heart", "level_up"][k],
 				["", "building"][k], 0, 3, t)
 		TreeNodeView.draw_node(self, Vector2(830, 160), "buy", "claimable", "paw", "2", 2, 2, t)
+		for s in 2:  # the selected row's claimable pair
+			TreeNodeView.draw_node(self, Vector2(SEL_X + 2 * SEL_STEP + s * SEL_PAIR, SEL_Y), "do", "claimable", "heart",
+				"", 0, 3, t, true, Vector2i.ZERO, float(s))
 
 class Board extends Node2D:  # everything still, drawn once
 	var t := 0.0
@@ -39,6 +48,14 @@ class Board extends Node2D:  # everything still, drawn once
 			var total: int = [1, 2, 3, 6][i]
 			TreeNodeView.draw_node(self, at, ["do", "buy"][i % 2], "open", ["shield", "plot", "path", "footprints"][i],
 				["", "plus", "", ""][i], mini(i, total), total, t)
+		# selected (the card is open): each state plain, then selected, right next to it
+		_label("selected: locked · open · claimable · claimed (plain | selected)", Vector2(SEL_X - 30, SEL_Y - 56))
+		for i in SEL_STATES.size():
+			if SEL_STATES[i] == "claimable":
+				continue
+			for s in 2:
+				TreeNodeView.draw_node(self, Vector2(SEL_X + i * SEL_STEP + s * SEL_PAIR, SEL_Y), "do", SEL_STATES[i],
+					"heart", "", 1 if SEL_STATES[i] == "open" else 0, 3, t, true, Vector2i.ZERO, float(s))
 		# edges and knots: two lit parents into a lit knot, one lit + one unlit into an unlit knot
 		_label("lines: lit, fuse, knots", Vector2(620, 34))
 		var a1 := Vector2(640, 100); var a2 := Vector2(640, 220); var k1 := Vector2(760, 160); var c1 := Vector2(830, 160)

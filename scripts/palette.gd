@@ -17,6 +17,7 @@ const STONE := Color("#D3CCC0")     # rock, walls
 const BUTTER := Color("#EDD898")    # highlight, money
 const CORAL := Color("#E9A99C")     # warnings, invalid placement
 const SKY := Color("#B9CFE6")       # selection, hover
+const SELECT := Color("#D9706A")    # the selected tree node (its card is open): a warm pastel red
 const CLOUD := Color("#FBF7EF")     # cloud puffs (warm off-white)
 const CLOUD_SHADOW := Color("#E7DFD3")  # underside of a puff
 # The park tree's night sky (StarMap): soft, not black.
