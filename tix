@@ -142,9 +142,13 @@ def board():
         else:  # narrow (the wall): id, state, then the title wrapped under it
             cut(f"{m['id']:<7}{flag or m['status']} {ago(m.get('since'))}")
             wrap("       " + m["title"])
-    if not b:
-        return
-    print()
+    if b:
+        print()
+        ahead(ts, b, cut, wrap, short)
+
+
+def ahead(ts, b, cut, wrap, short):
+    """Next / Later bundles, inbox count, loose tickets, last shipped: the bottom of board and kanban."""
     for sec in ("next", "later"):
         for line in b.get(sec, []):
             cut(f"  {sec.upper():<6}{short(line)}")
@@ -157,6 +161,41 @@ def board():
     if b.get("shipped"):
         print()
         wrap("  SHIPPED  " + " · ".join(short(line) for line in b["shipped"][:4]), "  ")
+
+
+COLUMNS = [("TODO", ["todo"]), ("DOING", ["doing"]), ("REVIEW", ["review", "blocked"]), ("DONE", ["done"])]
+
+
+def kanban():
+    """The Now bundle as columns, full width (the wall's kanban window), then what's ahead."""
+    ts, b = all_tickets(), bundles()
+    width = shutil.get_terminal_size((160, 40)).columns
+    cut = lambda s: print(s[:width])
+    wrap = lambda s, ind="       ": print(textwrap.fill(s, width, subsequent_indent=ind))
+    short = lambda line: re.split(r"[.:(]", line.partition(" — ")[2] or line)[0].strip()
+    k = active(b)
+    if b and not k:
+        return cut("▶ NOW  (no bundle: nothing gets built until one moves into Now)")
+    if k:
+        done, n, bar, _ = progress(ts, k)
+        cut(f"▶ NOW  {short(b['now'][0].partition(' Done when: ')[0])}   {bar} {done}/{n}")
+        print()
+    cw = width // len(COLUMNS) - 2
+    cols = []
+    for name, sts in COLUMNS:
+        mine = sorted((m for m, _ in ts.values() if in_bundle(m, b) and m["status"] in sts),
+                      key=lambda m: (not is_ready(m, ts, b), m["id"]))
+        lines = [f"{name} {len(mine)}", "─" * cw]
+        for m in mine:
+            flag = ("READY" if is_ready(m, ts, b) else "YOU" if m.get("human") == "true" and m["status"] == "todo"
+                    else "blocked" if m["status"] == "blocked" else "")
+            lines.append(f"{m['id']}  {flag}  {ago(m.get('since')) if m['status'] != 'done' else ''}".rstrip())
+            lines += textwrap.wrap(m["title"], cw, max_lines=3, placeholder=" …") + [""]
+        cols.append(lines)
+    for row in range(max(map(len, cols))):
+        cut("  ".join((c[row] if row < len(c) else "").ljust(cw) for c in cols).rstrip())
+    if b:
+        ahead(ts, b, cut, wrap, short)
 
 
 @locked
@@ -245,12 +284,12 @@ def merge(tid):
 def main(argv):
     cmd, *a = argv or ["board"]
     note = " ".join(a[1:])
-    if cmd == "board":
+    if cmd in ("board", "kanban"):
         while True:
             if "-w" in a:
                 os.system("clear")
             try:
-                board()
+                board() if cmd == "board" else kanban()
             except Exception as e:  # the wall's board pane must not die on a bad read; next tick retries
                 if "-w" not in a:
                     raise
@@ -287,7 +326,7 @@ def main(argv):
     }
     if cmd in cmds:
         return move(a[0], *cmds[cmd], note)
-    print(__doc__ + "\nusage: tix [board [-w] | ready | pending | claim AGENT [ID] | status ID | "
+    print(__doc__ + "\nusage: tix [board [-w] | kanban [-w] | ready | pending | claim AGENT [ID] | status ID | "
           "submit|approve|reject|release|block|unblock|done ID [note] | close | progress]")
     return 1
 

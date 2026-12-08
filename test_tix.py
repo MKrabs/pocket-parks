@@ -45,4 +45,12 @@ b = tix.bundles()
 assert tix.active(b) == "y" and b["shipped"][0].startswith("x — Ex (") and "X1" in b["inbox"][0]
 assert tix.load(Path(d, "X1.md"))[0]["parent"] == "inbox" and "# Bundles" in Path(d, "BUNDLES.md").read_text()
 assert tix.claim("w") == 0 and tix.load(Path(d, "Y1.md"))[0]["status"] == "doing"
+
+# kanban: Now bundle's tickets land in their status column (Y1 is doing, so it sits in the 2nd quarter)
+import contextlib, io
+os.environ["COLUMNS"] = "120"
+with contextlib.redirect_stdout(io.StringIO()) as out:
+    tix.kanban()
+row = next(line for line in out.getvalue().splitlines() if "Y1" in line)
+assert 30 <= row.index("Y1") < 60 and "DOING 1" in out.getvalue(), out.getvalue()
 print("ok")

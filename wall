@@ -131,6 +131,7 @@ def start():
         tmux("set", "-p", "-t", shell, "@role", "shell")
         tmux("new-window", "-d", "-t", f"{SESSION}:1", "-n", "dispatcher", "-c", root,
              "env", f"FACTORY_WALL={SESSION}", "bash", "-c", "./factory; echo; echo 'factory stopped'; exec bash")
+        tmux("new-window", "-d", "-t", f"{SESSION}:2", "-n", "kanban", "-c", root, f"{root}/tix", "kanban", "-w")
         for opt in [("mouse", "on"), ("pane-border-status", "top"),
                     ("pane-border-format", " #{?@ticket,#[bold]worker-#{@ticket}#[nobold],#{?#{==:#{@role},board},tickets,shell}} ")]:
             tmux("set", "-t", SESSION, *opt)
