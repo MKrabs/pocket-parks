@@ -53,4 +53,12 @@ with contextlib.redirect_stdout(io.StringIO()) as out:
     tix.kanban()
 row = next(line for line in out.getvalue().splitlines() if "Y1" in line)
 assert 30 <= row.index("Y1") < 60 and "DOING 1" in out.getvalue(), out.getvalue()
+
+# frame: too tall for the pane -> done tickets go first, then the bottom lines
+tb("Y2", "y", "done")
+full = tix.frame(tix.kanban, 999)
+assert any("Y2" in line for line in full)
+short = tix.frame(tix.kanban, len(full) - 1)
+assert not any("Y2" in line for line in short) and any("DONE 1" in line for line in short), short
+assert len(tix.frame(tix.kanban, 3)) == 3
 print("ok")

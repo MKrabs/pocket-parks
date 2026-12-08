@@ -8,7 +8,7 @@ BUNDLES.md → Now (one bundle at a time; no file = no bundle filter, no Now bun
 BUNDLES.md sections: ## Now / ## Next / ## Later / ## Inbox / ## Shipped, each a list of "- key — text" lines.
 Backpressure: claim refuses when `doing` >= WIP_LIMIT or `review` >= REVIEW_LIMIT.
 """
-import fcntl, os, re, shutil, subprocess, sys, textwrap, time
+import contextlib, fcntl, io, os, re, shutil, subprocess, sys, textwrap, time
 from datetime import datetime
 from pathlib import Path
 
@@ -113,7 +113,7 @@ def ago(since):
     return f"{s // 3600}h{s % 3600 // 60:02d}m" if s >= 3600 else f"{s // 60}m"
 
 
-def board():
+def board(hide_done=False):
     ts, b = all_tickets(), bundles()
     width = shutil.get_terminal_size((120, 40)).columns
     cut = lambda s: print(s[:width])
@@ -131,7 +131,7 @@ def board():
         else:
             cut("▶ NOW  (no bundle: nothing gets built until one moves into Now)")
         print()
-    shown = [(m, x) for m, x in ts.values() if in_bundle(m, b) and (k or not b)]
+    shown = [(m, x) for m, x in ts.values() if in_bundle(m, b) and (k or not b) and not (hide_done and m["status"] == "done")]
     wide = width >= 90  # area column only when there is room (the wall's left pane is narrow)
     if shown and wide:
         print(f"{'ID':<7}{'STATUS':<9}{'':<7}{'AREA':<12}{'FOR':<7}TITLE")
@@ -166,7 +166,7 @@ def ahead(ts, b, cut, wrap, short):
 COLUMNS = [("TODO", ["todo"]), ("DOING", ["doing"]), ("REVIEW", ["review", "blocked"]), ("DONE", ["done"])]
 
 
-def kanban():
+def kanban(hide_done=False):
     """The Now bundle as columns, full width (the wall's kanban window), then what's ahead."""
     ts, b = all_tickets(), bundles()
     width = shutil.get_terminal_size((160, 40)).columns
@@ -186,7 +186,7 @@ def kanban():
         mine = sorted((m for m, _ in ts.values() if in_bundle(m, b) and m["status"] in sts),
                       key=lambda m: (not is_ready(m, ts, b), m["id"]))
         lines = [f"{name} {len(mine)}", "─" * cw]
-        for m in mine:
+        for m in ([] if hide_done and name == "DONE" else mine):  # the count in the header stays
             flag = ("READY" if is_ready(m, ts, b) else "YOU" if m.get("human") == "true" and m["status"] == "todo"
                     else "blocked" if m["status"] == "blocked" else "")
             lines.append(f"{m['id']}  {flag}  {ago(m.get('since')) if m['status'] != 'done' else ''}".rstrip())
@@ -281,22 +281,50 @@ def merge(tid):
     return 0
 
 
+def frame(fn, rows):
+    """fn's output as lines, at most rows: when too tall, done tickets go first, then the bottom lines."""
+    for hide in (False, True):
+        with contextlib.redirect_stdout(io.StringIO()) as out:
+            fn(hide_done=hide)
+        lines = out.getvalue().splitlines()
+        if len(lines) <= rows:
+            break
+    return lines[:rows]
+
+
+def watch(fn):
+    """Redraw every 3 s, only when the screen changed, painted over in place: no clear, so no flicker."""
+    last = None
+    sys.stdout.write("\033[?25l")  # hide the cursor
+    try:
+        while True:
+            cols, rows = os.get_terminal_size()
+            os.environ["COLUMNS"] = str(cols - 1)  # a line one short of full width never sets off the terminal's wrap
+            try:
+                lines = frame(fn, rows)
+            except Exception as e:  # the wall's board pane must not die on a bad read; next tick retries
+                lines = [f"{fn.__name__}: {e!r}, retrying"]
+            if (lines, cols, rows) != last:
+                # top-left, each line erasing the rest of its row, then erase everything below
+                sys.stdout.write("\033[H" + "\033[K\n".join(lines) + "\033[K\033[J")
+                sys.stdout.flush()
+                last = (lines, cols, rows)
+            time.sleep(3)
+    except KeyboardInterrupt:
+        return 0
+    finally:
+        sys.stdout.write("\033[?25h\n")
+        sys.stdout.flush()
+
+
 def main(argv):
     cmd, *a = argv or ["board"]
     note = " ".join(a[1:])
     if cmd in ("board", "kanban"):
-        while True:
-            if "-w" in a:
-                os.system("clear")
-            try:
-                board() if cmd == "board" else kanban()
-            except Exception as e:  # the wall's board pane must not die on a bad read; next tick retries
-                if "-w" not in a:
-                    raise
-                print(f"board: {e!r}, retrying")
-            if "-w" not in a:
-                return 0
-            time.sleep(3)
+        fn = board if cmd == "board" else kanban
+        if "-w" not in a:
+            return fn() or 0
+        return watch(fn)
     if cmd == "ready":
         ts = all_tickets()
         return print("\n".join(i for i, (m, _) in ts.items() if is_ready(m, ts))) or 0
