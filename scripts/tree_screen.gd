@@ -577,7 +577,7 @@ func _step_claim(delta: float) -> void:
 		_anim = {}
 		refresh()
 		_tabs()
-		if not _home.is_empty():
+		if not _home.is_empty() and _moment.is_empty():  # a finished chapter's moment glides back itself, at its end
 			_glide_view(_home, TreeMotion.FOLLOW_BACK).tween_callback(func() -> void: _home = {})
 
 ## Ease the map to view {pan, zoom} (follow_view) in `time` s, pivoting on the sky's centre (the map point there and
@@ -604,7 +604,8 @@ func _step_moment(delta: float) -> void:
 	var m := _moment
 	var idx := sim.tree.chapters().find(m["ch"])
 	if not m.has("home"):  # the first step
-		m["home"] = [map.pan, map.zoom]
+		m["home"] = _home if not _home.is_empty() else {"pan": map.pan, "zoom": map.zoom}  # the view before the follow
+		_home = {}
 		var r := Rect2()
 		for p: Vector2 in _pos.values():
 			r = r.expand(p)
@@ -614,7 +615,7 @@ func _step_moment(delta: float) -> void:
 		var top := minf(maxf((sky.size.y - r.size.y * z) / 2.0, band), sky.size.y - r.size.y * z - 16.0)
 		m["zoom"] = z
 		m["pan"] = Vector2(r.get_center().x, r.position.y - (top - sky.size.y / 2.0) / z)
-		_glide_map(m["pan"], z)
+		_glide_view({"pan": m["pan"], "zoom": z}, TreeMotion.PAN_TIME)
 		_finish_text.text = "Chapter finished: " + chapter_title(m["ch"])
 		_finish_text.size = Vector2(sky.size.x, 40.0)
 		_finish_text.position = Vector2(0.0, sky.size.y * 0.1)
@@ -674,16 +675,11 @@ func _step_moment(delta: float) -> void:
 			m["crown"].queue_free()
 		scroll.drain_at = -1
 		_moment = {}
-		_glide_map(m["home"][0], m["home"][1])
+		_glide_view(m["home"], TreeMotion.PAN_TIME)
 		if m["next"] != "":
 			show_chapter(m["next"])
 		else:
 			_tabs()
-
-func _glide_map(pan: Vector2, zoom: float) -> void:
-	var tw := map.create_tween().set_parallel().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
-	tw.tween_property(map, "zoom", zoom, TreeMotion.PAN_TIME)
-	tw.tween_property(map, "pan", pan, TreeMotion.PAN_TIME)
 
 ## `prop` from 0 to 1 with Motion's pop overshoot.
 static func _pop(o: Object, prop: String) -> void:

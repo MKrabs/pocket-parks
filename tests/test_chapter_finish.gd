@@ -46,7 +46,7 @@ func _initialize() -> void:
 	ok(screen.scroll._labels.size() == 1 and not screen.scroll._crowned[0], "still none once the claim has played")
 	screen._step_moment(0.0)
 	var m := screen._moment
-	ok(m["zoom"] < 1.0 and m["home"] == [Vector2.ZERO, 1.0], "the map glides out to show the whole chapter")
+	ok(m["zoom"] < 1.0 and m["home"] == {"pan": Vector2.ZERO, "zoom": 1.0}, "the map glides out to show the whole chapter")
 	screen._step_moment(TreeMotion.BURSTS[0])
 	ok(screen._finish_text.text == "Chapter finished: A fresh start" and is_instance_valid(m["glow"]), "the line and the glow")
 	ok(m["bursts"] == 1 and screen._fireworks.bursts.size() == 1, "fireworks: the first over the claimed node")
