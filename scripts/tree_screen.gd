@@ -54,6 +54,7 @@ var _mid_y := 0.0  # the card's vertical centre, screen px
 var _pan_home: Variant = null  # the map's pan before the card opened; it pans back there when the card closes
 var _bump_pin := false  # Pin / Unpin was just pressed: the new button bounces
 var _home := {}  # {pan, zoom}: the view before a claim zoomed out to follow its children, until the map is back
+var star_seed := -1  # the claim star's path (StarPath.build); -1 = a new one each claim (a show script fixes it)
 
 class SkyArea extends Control:  # the scroll's content: passes clicks, drags and wheels to the map, not the park
 	var screen: TreeScreen
@@ -133,10 +134,6 @@ class Hub extends Node2D:  # the ✦ in the centre with the points to spend
 		var s := str(points)
 		var w := Palette.FONT_BOLD.get_string_size(s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18).x
 		draw_string(Palette.FONT_BOLD, Vector2(-w / 2.0, 42), s, HORIZONTAL_ALIGNMENT_LEFT, -1, 18, Palette.STAR)
-
-class Glyph extends Node2D:  # a ✦ flying to the hub
-	func _draw() -> void:
-		TreeNodeView.draw_icon(self, "point", Vector2.ZERO, 12.0, Palette.BUTTER)
 
 func _ready() -> void:
 	layer = 5
@@ -409,14 +406,15 @@ func _play(id: String, before: ParkTree, after: ParkTree, pan0: Variant = null) 
 	var dot: Dot = _dots[id]
 	dot.show_as("claimed", after.needs_done(id))
 	Motion.bounce(dot, TreeMotion.CLAIM_POP)
-	_hub.points = after.points
-	if ParkTree.node(id)["gets"].any(func(g: Dictionary) -> bool: return g["type"] == "points"):
-		var star := Glyph.new()
-		star.position = _pos[id]
-		_layer.add_child(star)
-		Motion.fly_to(star, Vector2.ZERO, func() -> void:
-			Motion.vanish(star)
-			Motion.bounce(_hub))
+	var gets := 0
+	for g: Dictionary in ParkTree.node(id)["gets"]:
+		gets += g["n"] if g["type"] == "points" else 0
+	_hub.points = after.points - gets  # what the claim spent goes now; what it gives lands with the star
+	var flight := StarPath.build(randi() if star_seed < 0 else star_seed, dot.global_position, _hub.global_position,
+		sky.get_global_rect())
+	add_child(ClaimStar.new(flight["segs"], _hub, func() -> void:
+		_hub.points = after.points
+		Motion.bounce(_hub)))
 
 func _step_claim(delta: float) -> void:
 	var a := _anim

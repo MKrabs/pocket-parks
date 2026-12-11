@@ -11,6 +11,8 @@ and the game shows the latest entry in its "What's new" card.
   its edge, the others rest in grey and fade into their colour under the mouse. A round × on the scroll's top-right knob closes it (Esc and P still work).
 ### Added
 - When a claim in the park tree opens nodes off screen, the map zooms out just far enough to show them, then eases back. Dragging or zooming the map yourself cancels it.
+- Claiming a node in the park tree sends a spinning star on a playful, curvy flight (sometimes an S bend or a loop)
+  into the ✦ hub, which pops as it lands; any ✦ the node gives arrive with it.
 
 ### Fixed
 - Six park tree missions can now be finished: Hire a guard, 10 lovely strolls in a day, 200 guests in a day,
