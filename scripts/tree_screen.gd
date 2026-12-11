@@ -20,6 +20,7 @@ const CARD_OUT := 0.16  # s
 const CARD_FROM := 0.92  # the scale it grows from and shrinks back to
 const CARD_IN_TRANS := Tween.TRANS_BACK  # a hint of overshoot (about 1 % over a grow this short)
 const CARD_OUT_TRANS := Tween.TRANS_CUBIC
+const FOLLOW_PAD := 60.0  # map px kept around a claim's nodes when the map zooms out to show them (node + falling lock)
 
 var sim: ParkSim  # the tree is sim.tree (a restore replaces it)
 var chapter := ""
@@ -52,6 +53,7 @@ var _card_side := 0.5  # where the card grows from, as a share of its width: 1 =
 var _mid_y := 0.0  # the card's vertical centre, screen px
 var _pan_home: Variant = null  # the map's pan before the card opened; it pans back there when the card closes
 var _bump_pin := false  # Pin / Unpin was just pressed: the new button bounces
+var _home := {}  # {pan, zoom}: the view before a claim zoomed out to follow its children, until the map is back
 
 class SkyArea extends Control:  # the scroll's content: passes clicks, drags and wheels to the map, not the park
 	var screen: TreeScreen
@@ -154,6 +156,7 @@ func _ready() -> void:
 	map.content.add_child(_layer)
 	map.content.add_child(_hub)
 	map.clicked.connect(_on_sky_click)
+	map.handled.connect(func() -> void: _home = {})  # a drag or wheel mid-follow: the player's view wins, no ease back
 	sky.add_child(map)
 	_title.add_theme_font_override("font", Palette.FONT_BOLD)
 	_title.add_theme_font_size_override("font_size", 22)
@@ -194,6 +197,7 @@ func open(ch := "", keep_card := false) -> void:
 			ch = ParkTree.node(queue[0]["id"])["chapter"]
 	_build(ch)
 	map.center_on(Vector2.ZERO, false)
+	_home = {}
 	_shown = false
 	scroll.open()
 
@@ -379,19 +383,29 @@ func claim(id: String) -> void:
 	before.cash = sim.money
 	if not sim.tree.claim(id, sim):
 		return
+	var pan0: Vector2 = _pan_home if _pan_home != null and not pin_mode else map.pan  # where closing the card pans back to
 	_close_card()
 	if is_open():
-		_play(id, before, sim.tree)
+		_play(id, before, sim.tree, pan0)
 	else:
 		queue.append({"id": id, "before": before})
 	changed.emit()
 
 ## The claim motion for `id`, from the tree as it was `before` to `after`.
-func _play(id: String, before: ParkTree, after: ParkTree) -> void:
+func _play(id: String, before: ParkTree, after: ParkTree, pan0: Variant = null) -> void:
 	var states := {}
 	for n: String in _dots:
 		states[n] = before.state_of(n)
 	_anim = {"id": id, "t": 0.0, "before": states, "after": after, "locks": {}}
+	var r := Rect2(_pos[id], Vector2.ZERO)  # what the claim touches: the node and every node it opens or shows
+	for n: String in _dots:
+		if states[n] != after.state_of(n):
+			r = r.expand(_pos[n])
+	var home: Dictionary = _home if not _home.is_empty() else {"pan": map.pan if pan0 == null else pan0, "zoom": map.zoom}
+	var to := follow_view(home["pan"], home["zoom"], r.grow(FOLLOW_PAD), Rect2(sky.global_position, sky.size), map._view())
+	if to != home:
+		_home = home
+		_glide_view(to, TreeMotion.FOLLOW_TIME)
 	var dot: Dot = _dots[id]
 	dot.show_as("claimed", after.needs_done(id))
 	Motion.bounce(dot, TreeMotion.CLAIM_POP)
@@ -450,6 +464,25 @@ func _step_claim(delta: float) -> void:
 		_anim = {}
 		refresh()
 		_tabs()
+		if not _home.is_empty():
+			_glide_view(_home, TreeMotion.FOLLOW_BACK).tween_callback(func() -> void: _home = {})
+
+## Ease the map to view {pan, zoom} (follow_view) in `time` s, pivoting on the sky's centre (the map point there and
+## the zoom glide; pan follows); replaces any glide or center_on still running.
+func _glide_view(v: Dictionary, time: float) -> Tween:
+	if map._tween:
+		map._tween.kill()
+	var d := sky.get_global_rect().get_center() - map._view() / 2.0
+	var z0 := map.zoom
+	var z1: float = v["zoom"]
+	var m0 := map.pan + d / z0
+	var m1: Vector2 = v["pan"] + d / z1
+	map._tween = create_tween().set_trans(Tween.TRANS_CUBIC).set_ease(Tween.EASE_IN_OUT)
+	map._tween.tween_method(func(k: float) -> void:
+		var z := lerpf(z0, z1, k)
+		map.zoom = z
+		map.pan = m0.lerp(m1, k) - d / z, 0.0, 1.0, time)
+	return map._tween
 
 func _step_switch(delta: float) -> void:
 	_switch["t"] += delta
@@ -779,6 +812,27 @@ func _button(text: String, on_press: Callable, c := Palette.CREAM) -> Button:
 	return b
 
 # --- pure ---
+
+## The view (map pan + zoom) that shows map rect `r` inside `sky` (screen px) when the map's centre is the middle of
+## `view` (StarMap): unchanged if `r` already shows; else zoomed out around the sky's centre just far enough to show
+## it; only if that would go below StarMap.ZOOM_MIN, held at the floor and panned the least that brings `r` in
+## (centred on `r` if even then it can't all fit).
+static func follow_view(pan: Vector2, zoom: float, r: Rect2, sky: Rect2, view: Vector2) -> Dictionary:
+	var d := sky.get_center() - view / 2.0  # the sky centre's offset from the view centre, screen px
+	var m := pan + d / zoom  # the map point at the sky centre; p shows at (p - m) * z + sky centre
+	var half := sky.size / 2.0
+	var z := zoom
+	for i in 2:
+		if r.end[i] > m[i]:
+			z = minf(z, half[i] / (r.end[i] - m[i]))
+		if r.position[i] < m[i]:
+			z = minf(z, half[i] / (m[i] - r.position[i]))
+	z = maxf(z, StarMap.ZOOM_MIN)
+	var lo := r.end - half / z
+	var hi := r.position + half / z
+	var c := Vector2(clampf(m.x, lo.x, hi.x) if lo.x <= hi.x else (lo.x + hi.x) / 2.0,
+		clampf(m.y, lo.y, hi.y) if lo.y <= hi.y else (lo.y + hi.y) / 2.0)
+	return {"pan": c - d / z, "zoom": z}
 
 ## The hero card's x while the rollers part (`edges`: ScrollReveal.inner_edges()): it waits at `from` until the roller
 ## on its side reaches it, rides that roller's inner edge, and stops at `to` (going left: its left side on the left
