@@ -46,7 +46,6 @@ const CROWN_AT := 1.4  # the crown sparkles up in the hub
 const CROWN_R := 70.0  # px: the circle it runs around the hub
 const CIRCLE_TIME := 1.1  # s one lap round the hub
 const FLY_TIME := 0.8  # s from the lap's end to the ribbon
-const FLY_ARC := 180.0  # px the comet's path bows up
 const CROWN_BIG := 2.6  # the flying crown's scale; it shrinks to 1 (the ribbon's crown) as it lands
 const LAND_AT := CROWN_AT + CIRCLE_TIME + FLY_TIME  # it clicks in: crown pop and a spark puff
 const PUFF_TIME := 0.45
@@ -64,15 +63,29 @@ static func spark(age: float, dir: Vector2, speed: float) -> Vector3:
 	var p := dir * speed * (1.0 - exp(-SPARK_DRAG * age)) / SPARK_DRAG + Vector2(0.0, SPARK_FALL * age * age / 2.0)
 	return Vector3(p.x, p.y, 1.0 - _k(age, 0.0, BURST_LIFE))
 
-## The crown, `t` s after CROWN_AT: a lap round the hub (it swings out from the centre), then a comet arc to `dest`.
+## The crown, `t` s after CROWN_AT: 1-2 laps round the hub (it swings out from the centre), leaving the circle where
+## its tangent points at `dest`, then a quintic Hermite flight that matches the lap's position, velocity and centripetal
+## acceleration at the join (no kink in f' or f'') and lands on `dest` with velocity and acceleration eased to 0.
 static func crown_path(t: float, hub: Vector2, dest: Vector2) -> Vector2:
+	var d := dest - hub
+	# clockwise circle: the tangent at angle phi points along from_angle(phi + PI/2); this phi's tangent line hits dest
+	var phi := d.angle() - acos(clampf(CROWN_R / maxf(d.length(), CROWN_R), -1.0, 1.0))
+	var sweep := fposmod(phi + PI / 2.0, TAU) + TAU  # from the top, at least one full lap
+	var w := sweep / CIRCLE_TIME  # rad/s
 	if t < CIRCLE_TIME:
 		var k := t / CIRCLE_TIME
-		return hub + Vector2.from_angle(-PI / 2.0 + TAU * k) * CROWN_R * ease(minf(k * 3.0, 1.0), 0.4)
-	var a := hub + Vector2(0.0, -CROWN_R)
-	var k := smoothstep(0.0, 1.0, _k(t, CIRCLE_TIME, FLY_TIME))
-	var c := (a + dest) / 2.0 + Vector2(0.0, -FLY_ARC)
-	return a.lerp(c, k).lerp(c.lerp(dest, k), k)
+		return hub + Vector2.from_angle(-PI / 2.0 + w * t) * CROWN_R * ease(minf(k * 3.0, 1.0), 0.4)
+	var u := Vector2.from_angle(phi)
+	var p0 := hub + u * CROWN_R
+	var v0 := Vector2.from_angle(phi + PI / 2.0) * CROWN_R * w * FLY_TIME  # per unit of s
+	var a0 := -u * CROWN_R * w * w * FLY_TIME * FLY_TIME
+	var s := _k(t, CIRCLE_TIME, FLY_TIME)
+	var s2 := s * s
+	var s3 := s2 * s
+	var h5 := s3 * (10.0 - 15.0 * s + 6.0 * s2)
+	var h1 := s - s3 * (6.0 - 8.0 * s + 3.0 * s2)
+	var h2 := 0.5 * s2 - s3 * (1.5 - 1.5 * s + 0.5 * s2)
+	return p0 + (dest - p0) * h5 + v0 * h1 + a0 * h2
 
 ## The crown's scale: pops in (overshoot), stays big for the lap, shrinks to 1 on the way to the ribbon.
 static func crown_scale(t: float) -> float:

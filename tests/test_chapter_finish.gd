@@ -68,6 +68,23 @@ func _initialize() -> void:
 	ok(TreeMotion.crown_path(0.0, Vector2(5, 5), Vector2(90, 400)) == Vector2(5, 5), "the crown starts in the hub")
 	ok(TreeMotion.crown_path(TreeMotion.LAND_AT - TreeMotion.CROWN_AT, Vector2.ZERO, Vector2(90, 400)).is_equal_approx(Vector2(90, 400)),
 		"and lands on the ribbon")
+	# the lap-to-flight join: velocity and acceleration are continuous (finite differences either side of it)
+	for dest: Vector2 in [Vector2(-500, -300), Vector2(300, -250), Vector2(0, 400)]:
+		var hub := Vector2(640, 400)
+		var j := TreeMotion.CIRCLE_TIME
+		var h := 0.002
+		var f := func(x: float) -> Vector2: return TreeMotion.crown_path(x, hub, hub + dest)
+		var v_in: Vector2 = (3.0 * f.call(j) - 4.0 * f.call(j - h) + f.call(j - 2.0 * h)) / (2.0 * h)  # 2nd-order one-sided
+		var v_out: Vector2 = (-3.0 * f.call(j) + 4.0 * f.call(j + h) - f.call(j + 2.0 * h)) / (2.0 * h)
+		var a_in: Vector2 = (f.call(j) - 2.0 * f.call(j - h) + f.call(j - 2.0 * h)) / (h * h)
+		var a_out: Vector2 = (f.call(j + 2.0 * h) - 2.0 * f.call(j + h) + f.call(j)) / (h * h)
+		var speed := v_in.length()
+		ok(speed > 100.0 and v_in.distance_to(v_out) < speed * 0.02, "no kink at the join (v %s vs %s)" % [v_in, v_out])
+		ok(a_in.distance_to(a_out) < a_in.length() * 0.05, "no jolt at the join (a %s vs %s)" % [a_in, a_out])
+		var heading: Vector2 = (hub + dest - f.call(j)).normalized()
+		ok(v_in.normalized().dot(heading) > 0.999, "it leaves the circle heading at the ribbon")
+		var end := TreeMotion.LAND_AT - TreeMotion.CROWN_AT
+		ok((f.call(end) - f.call(end - h)).length() / h < 5.0, "it lands with its speed eased to 0")
 	ok(is_equal_approx(TreeMotion.fit_zoom(Rect2(0, 0, 2000, 500), Vector2(1000, 600)), 0.5), "fit zoom")
 	ok(TreeMotion.spark(TreeMotion.BURST_LIFE, Vector2.RIGHT, 100.0).z == 0.0, "sparks fade out")
 	sim.tree.points = 5
