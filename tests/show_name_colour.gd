@@ -1,5 +1,5 @@
 extends SceneTree
-# TEMP showcase: the park name in the HUD follows your colour, cycling through every player colour.
+# The park name in the HUD follows your colour, cycling through every player colour.
 # ./gd demo res://tests/show_name_colour.gd
 
 const STEP := 1.5  # seconds per colour

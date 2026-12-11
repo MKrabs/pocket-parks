@@ -4,34 +4,40 @@ All notable changes to Pocket Parks. Newest first. Each version is also a
 [GitHub release](https://github.com/MKrabs/pocket-parks/releases) with builds for macOS and Linux,
 and the game shows the latest entry in its "What's new" card.
 
-## [Unreleased]
+## [0.6.0] - 2026-12-11: First start and the park tree
 
 ### Added
 - Finishing a chapter of the park tree is a celebration: the view pulls out to the whole chapter, a warm glow runs over
   its nodes, fireworks burst over it and "Chapter finished" shows over the sky. A crown sparkles up in the centre,
   circles it, flies like a comet to the chapter's ribbon and clicks in. The ribbon's colour drains away, then the next
   chapter's ribbon pops in and opens.
+- When a claim in the park tree opens nodes off screen, the map zooms out just far enough to show them, then eases back. Dragging or zooming the map yourself cancels it.
+- Claiming a node in the park tree sends a spinning star on a playful, curvy flight (sometimes an S bend or a loop)
+  into the ✦ hub, which pops as it lands; any ✦ the node gives arrive with it.
+- **The park tree:** click the ✦ next to your park name (or press P). A scroll rolls open onto a night sky full of
+  stars: your goals, missions and things to buy, joined into constellations around your park points. Drag and zoom
+  to look around, click a star for its card (what it gives, what it needs), and claim it once it glows. Chapters hang
+  as ribbons on the left: A fresh start, Your park, and the themes you pick. A theme can be dropped from its first
+  star: its points come back and its buildings freeze.
+- **Your first catch plays as a slow-motion scene:** as a guard closes in, the park slows and the camera zooms in on
+  the chase. At the catch everything freezes mid-shout (or mid-"!", or with the stolen bills in the air). The rest of
+  the park fades so the guard, the troublemaker and the building stand out, and a comic panel fills the other half of
+  the screen: the guard and the troublemaker holding up what they did it with. A bubble says what happened ("The snack
+  stand was robbed!"); click through a few short tips on guards and on who sends troublemakers. After the last click
+  everything slides away and the park speeds up again. It happens once per park.
+- **A caretaker and six goals for a new park:** a small card under the park name shows the next step and its reward
+  (repair the gate, fill the path, build a snack stand, open the gate, plant a tree, choose your direction). The
+  caretaker by the gate says what to do. After the gate is fixed you name your park, and the last goal lets you turn
+  it into a zoo, amusement park, conference, food festival or cinema park. Skip ends the goals at any time.
+- **Habitat card:** the picker shows only the animals you can buy for that fence (new ones are announced when you
+  level up). Once a habitat has animals, its card shows that species, how many live there (out of 4), their needs
+  and "Buy one more". Animals and decor go in only once the fence is built.
+- **Systems arrive over time in a new park:** friends send only honest guests until day 3, the caretaker warns you
+  when the first troublemaker strikes, and the Visit button appears once the goals are done or skipped.
 
 ### Changed
 - The park tree's chapter ribbons: the current chapter's ribbon shows its strong colour with an accent line along
   its edge, the others rest in grey and fade into their colour under the mouse. A round × on the scroll's top-right knob closes it (Esc and P still work).
-### Added
-- When a claim in the park tree opens nodes off screen, the map zooms out just far enough to show them, then eases back. Dragging or zooming the map yourself cancels it.
-- Claiming a node in the park tree sends a spinning star on a playful, curvy flight (sometimes an S bend or a loop)
-  into the ✦ hub, which pops as it lands; any ✦ the node gives arrive with it.
-
-### Fixed
-- Six park tree missions can now be finished: Hire a guard, 10 lovely strolls in a day, 200 guests in a day,
-  $500 in fines, Visit a park (bot parks count) and Send 5 guests.
-- Build missions no longer finish themselves from what's already in your park: "Build a snack cart", "Plant a tree
-  beside a path", "6 different building types", "3 different buildings at level 2" and the theme missions count only
-  what you build after the mission appears.
-- "Repair the gate" now needs the broken gate repaired; building a second gate no longer finishes it.
-- The "Requires Specialties" link on a stalled building site's card now opens the park tree on the first click.
-- A link or locked build button that points into a chapter you haven't opened yet now shows that chapter, greyed out
-  and read-only, on the node's card, with what to claim first to open it.
-
-### Changed
 - **A lighter node card:** a park tree card fades in and grows gently from its node's side, and fades out when you close
   it while the map glides back. It is narrower and only as tall as what it shows. An unpinned pin slides out of the pin
   list, and the Pin button bounces as it flips. The "Needs" heading now reads "To do".
@@ -76,31 +82,20 @@ and the game shows the latest entry in its "What's new" card.
   (Open the gate is there too). Pin up to 3 things from any tree card. A pin's card has **Open in tree**: the scroll
   rolls open and the card rides the roller to its place. What you claim from a pin lights up in the tree the next
   time you open it. The direction picker and Skip are gone.
+- The park name in the top-left is shown in your colour (darkened so it stays readable) and follows a colour change.
+
 ### Fixed
+- Six park tree missions can now be finished: Hire a guard, 10 lovely strolls in a day, 200 guests in a day,
+  $500 in fines, Visit a park (bot parks count) and Send 5 guests.
+- Build missions no longer finish themselves from what's already in your park: "Build a snack cart", "Plant a tree
+  beside a path", "6 different building types", "3 different buildings at level 2" and the theme missions count only
+  what you build after the mission appears.
+- "Repair the gate" now needs the broken gate repaired; building a second gate no longer finishes it.
+- The "Requires Specialties" link on a stalled building site's card now opens the park tree on the first click.
+- A link or locked build button that points into a chapter you haven't opened yet now shows that chapter, greyed out
+  and read-only, on the node's card, with what to claim first to open it.
 - Once a first-start goal is done, the caretaker asks you to claim it from its pin instead of repeating the old line.
 - The builder shed lists each specialty once, with its level on its button and its XP bar under it.
-### Added
-- **The park tree:** click the ✦ next to your park name (or press P). A scroll rolls open onto a night sky full of
-  stars: your goals, missions and things to buy, joined into constellations around your park points. Drag and zoom
-  to look around, click a star for its card (what it gives, what it needs), and claim it once it glows. Chapters hang
-  as ribbons on the left: A fresh start, Your park, and the themes you pick. A theme can be dropped from its first
-  star: its points come back and its buildings freeze.
-- **Your first catch plays as a slow-motion scene:** as a guard closes in, the park slows and the camera zooms in on
-  the chase. At the catch everything freezes mid-shout (or mid-"!", or with the stolen bills in the air). The rest of
-  the park fades so the guard, the troublemaker and the building stand out, and a comic panel fills the other half of
-  the screen: the guard and the troublemaker holding up what they did it with. A bubble says what happened ("The snack
-  stand was robbed!"); click through a few short tips on guards and on who sends troublemakers. After the last click
-  everything slides away and the park speeds up again. It happens once per park.
-- **A caretaker and six goals for a new park:** a small card under the park name shows the next step and its reward
-  (repair the gate, fill the path, build a snack stand, open the gate, plant a tree, choose your direction). The
-  caretaker by the gate says what to do. After the gate is fixed you name your park, and the last goal lets you turn
-  it into a zoo, amusement park, conference, food festival or cinema park. Skip ends the goals at any time.
-- **Habitat card:** the picker shows only the animals you can buy for that fence (new ones are announced when you
-  level up). Once a habitat has animals, its card shows that species, how many live there (out of 4), their needs
-  and "Buy one more". Animals and decor go in only once the fence is built.
-- **Systems arrive over time in a new park:** friends send only honest guests until day 3, the caretaker warns you
-  when the first troublemaker strikes, and the Visit button appears once the goals are done or skipped.
-### Fixed
 - **Janitors split up:** each heads for litter no other janitor is already on, so they no longer walk around as one
   group, and hiring more of them now really cleans the park faster.
 - The caretaker's and players' speech bubbles are readable at any zoom, and a new park is called "Pocket Park" until
@@ -113,10 +108,8 @@ and the game shows the latest entry in its "What's new" card.
   the card switches to it, click empty ground and it closes.
 - Buttons on a pinned goal's card (Claim, Open the gate, ...) sometimes ignored a click: the card rebuilt itself every
   second, swapping the button out under the mouse. It now only changes when something on it does.
-### Fixed
 - Cards, bars and buttons now own the mouse: scrolling a card no longer zooms the map at its ends, and hovering a
   panel no longer shows tooltips or highlights of the buildings behind it.
-### Fixed
 - Animals stay inside L- and U-shaped habitats: they walk round the bend instead of across the fence.
 - Animals stop when the game is paused and hurry along on fast speed, like everyone else.
 - The placing ghost of bigger buildings and habitat items sits centred on the cursor, and the click builds it right there.
@@ -125,8 +118,6 @@ and the game shows the latest entry in its "What's new" card.
   same building repeated, clutter, litter, wrecks). The ♥ and ~ over guests after a stroll are bigger.
 - **A new park is a plain park:** it starts in a neutral park set (gate, path, tree, bench, pond, snack cart in three
   sizes, builder shed) instead of the zoo. T cycles through it along with the other themes.
-
-### Fixed
 - Habitat fences, glass and walls are one continuous structure: pieces meet exactly at every corner (inner corners
   too) with rounded outer corners, and animals, decor, trees and buildings no longer poke through fences or aviary domes.
 

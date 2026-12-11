@@ -18,6 +18,9 @@ bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 - world — New worlds: biomes, an earned premium currency, starting as a visitor (BIOME, PREM, VISIT0).
 
 ## Inbox
+- Tree node card: start it lower (shorter at the top) so the chapter title stays readable while a card is open, e.g. "Your park · chapter locked (preview)" in a peek. (Owner, TF5 review)
+- Claim star: two quick claims can show a wrong ✦ count for ~1 s (the first star sets its stale total on landing); add the node's gets on landing instead of setting a total. (TF7 review)
+- Flight paths as one shared piece: merge TF7's claim-star path (random turns/loops, G1 joins, spin by curvature) and TF3's crown path (lap + C2 Hermite landing) into one pure path lib, "random good path from A to B" with smooth joins (C2), landing eased, never overshooting its target when it starts close; the crown gets TF7's playful turns/loops and spin. (Owner, TF3 review)
 
 ## Shipped
 - ch1 — Chapter 1 for strangers (2026-12-03, 5 tickets)

@@ -186,8 +186,9 @@ check progress and to plan.
 - **Chapter switch:** the nodes fade out ring by ring from the outside in, like onion layers; then the new chapter's
   nodes come in ring by ring from the centre out. The ✦ in the centre stays put.
 - **Node card:** clicking a node opens a half-half view, the same split as First catch. The map pans so the node is
-  centred in its half, and the card fills the other half (node right of centre: card on the left). It shows a big icon,
-  the name, Gets, and Needs with live progress, plus Claim and Pin (and Drop on a theme's root). Esc or a click on the
+  centred in its half, and the card sits centred in the other half (node right of centre: card on the left), at most
+  420 px wide and as tall as its content. It fades in and grows from its node's side; closing fades it out and the map
+  pans back. It shows a big icon, the name, Gets, and To do with live progress, plus Claim and Pin (and Drop on a theme's root). Esc or a click on the
   sky closes it. While the card is open it covers the chapter tabs.
 - **The ✦ chip** next to the park name opens the tree (also **P**). It shows a count of claimable nodes (Default).
 
