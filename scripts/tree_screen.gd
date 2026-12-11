@@ -814,18 +814,25 @@ func _button(text: String, on_press: Callable, c := Palette.CREAM) -> Button:
 # --- pure ---
 
 ## The view (map pan + zoom) that shows map rect `r` inside `sky` (screen px) when the map's centre is the middle of
-## `view` (StarMap): unchanged if `r` already shows; else `r` centred in the sky, zoomed out only as far as it needs
-## (never in, never below StarMap.ZOOM_MIN).
+## `view` (StarMap): unchanged if `r` already shows; else zoomed out around the sky's centre just far enough to show
+## it; only if that would go below StarMap.ZOOM_MIN, held at the floor and panned the least that brings `r` in
+## (centred on `r` if even then it can't all fit).
 static func follow_view(pan: Vector2, zoom: float, r: Rect2, sky: Rect2, view: Vector2) -> Dictionary:
-	var to_screen := func(p: Vector2) -> Vector2: return (p - pan) * zoom + view / 2.0
-	if sky.grow(0.01).has_point(to_screen.call(r.position)) and sky.grow(0.01).has_point(to_screen.call(r.end)):
-		return {"pan": pan, "zoom": zoom}
+	var d := sky.get_center() - view / 2.0  # the sky centre's offset from the view centre, screen px
+	var m := pan + d / zoom  # the map point at the sky centre; p shows at (p - m) * z + sky centre
+	var half := sky.size / 2.0
 	var z := zoom
 	for i in 2:
-		if r.size[i] > 0.0:
-			z = minf(z, sky.size[i] / r.size[i])
+		if r.end[i] > m[i]:
+			z = minf(z, half[i] / (r.end[i] - m[i]))
+		if r.position[i] < m[i]:
+			z = minf(z, half[i] / (m[i] - r.position[i]))
 	z = maxf(z, StarMap.ZOOM_MIN)
-	return {"pan": r.get_center() - (sky.get_center() - view / 2.0) / z, "zoom": z}
+	var lo := r.end - half / z
+	var hi := r.position + half / z
+	var c := Vector2(clampf(m.x, lo.x, hi.x) if lo.x <= hi.x else (lo.x + hi.x) / 2.0,
+		clampf(m.y, lo.y, hi.y) if lo.y <= hi.y else (lo.y + hi.y) / 2.0)
+	return {"pan": c - d / z, "zoom": z}
 
 ## The hero card's x while the rollers part (`edges`: ScrollReveal.inner_edges()): it waits at `from` until the roller
 ## on its side reaches it, rides that roller's inner edge, and stops at `to` (going left: its left side on the left

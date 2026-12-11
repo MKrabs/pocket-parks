@@ -1,6 +1,6 @@
 extends SceneTree
 # A claim whose new nodes land off screen (TF2): the tree is zoomed in on Your park's claimable "Level 3" node, the
-# claim plays, the map zooms out and pans to centre what it opens, then eases back. Loops every 6 s.
+# claim plays, the map zooms out around the sky's middle until what it opens shows, then eases back. Loops every 6 s.
 # ./gd demo res://tests/show_tree_follow.gd
 # Stills: ./gd shot shots/TF2-before.png 1 res://tests/show_tree_follow.gd  (2 = widest, 5 = back)
 
