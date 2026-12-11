@@ -46,6 +46,11 @@ var crown_k := 1.0:
 	set(v):
 		crown_k = v
 		queue_redraw()
+var drain_at := -1  # the ribbon losing its colour, roller end first; drain_k: how far the grey has come (0..1)
+var drain_k := 0.0:
+	set(v):
+		drain_k = v
+		queue_redraw()
 var new_at := -1  # the ribbon popping in; new_k: how far it has unrolled (0..1, overshooting)
 var new_k := 1.0:
 	set(v):
@@ -186,6 +191,18 @@ func _ribbon(i: int) -> Rect2:
 	var bottom := c.y + _sheet().y / 2.0 - 40.0 - i * (RIB_H + RIB_GAP)
 	return Rect2(left, bottom - RIB_H, w, RIB_H)
 
+## Where ribbon `i`'s crown sits (its middle), in this control's px.
+func crown_spot(i: int) -> Vector2:
+	var r := _ribbon(i)
+	return Vector2(r.position.x + 17.0, r.get_center().y)
+
+## The crown: three points on a band, around its middle `o`, scaled by `s` (1 = on a ribbon, 14 px wide).
+static func crown_points(o: Vector2, s: float) -> PackedVector2Array:
+	var out := PackedVector2Array()
+	for p: Vector2 in [Vector2(-7, 6), Vector2(-7, -5), Vector2(-3, 0), Vector2(0, -7), Vector2(3, 0), Vector2(7, -5), Vector2(7, 6)]:
+		out.append(o + p * s)
+	return out
+
 func _unroll(i: int) -> float:
 	return float(_state().gap) * ribbons * (new_k if i == new_at else 1.0)
 
@@ -268,36 +285,50 @@ func _draw_ribbon(i: int) -> void:
 	var crowned: bool = i < _crowned.size() and _crowned[i]
 	var pair: Array = RIB_COLORS[i % RIB_COLORS.size()]
 	var t := rib_tint(i, _current, _hover[i] if i < _hover.size() else 0.0)
-	var col: Color = Palette.RIBBON_GREY.lerp(pair[0], t)
-	var accent: Color = Palette.RIBBON_GREY_ACCENT.lerp(pair[1], t)
-	var rx := r.end.x
+	_ribbon_body(r, Palette.RIBBON_GREY.lerp(pair[0], t), Palette.RIBBON_GREY_ACCENT.lerp(pair[1], t), r.position.x)
 	var mid := r.position.y + r.size.y / 2.0
-	var notch := minf(10.0, r.size.x)
-	var tail := PackedVector2Array([r.position, Vector2(rx, r.position.y), Vector2(rx - notch, mid), Vector2(rx, r.end.y),
-		Vector2(r.position.x, r.end.y)])
-	draw_colored_polygon(tail, col)
-	draw_rect(Rect2(r.position.x, r.end.y - 5.0, r.size.x - notch, 5.0), Palette.shade(col, 0.12))  # soft underside
-	var k := RIB_ACCENT_INSET
-	if r.size.x > ROLLER_W / 2.0 + notch + 2.0 * k:  # the accent line, open at the roller end where the ribbon is wound
-		draw_polyline(PackedVector2Array([Vector2(r.position.x, r.position.y + k), Vector2(rx - k, r.position.y + k),
-			Vector2(rx - notch - k, mid), Vector2(rx - k, r.end.y - k), Vector2(r.position.x, r.end.y - k)]), accent, RIB_ACCENT_W, true)
+	if i == drain_at and drain_k < 1.0:  # draining: the colour stays right of the grey's edge, a bright seam on it
+		var edge := r.position.x + r.size.x * drain_k
+		_ribbon_body(r, pair[0], pair[1], edge)
+		if drain_k > 0.0:
+			draw_line(Vector2(edge, r.position.y), Vector2(edge, r.end.y), Color(Palette.CLOUD, 0.8), 2.0, true)
+		t = maxf(t, 1.0 - drain_k)
 	var ink := Palette.INK.lerp(Palette.CLOUD, t)  # dark on grey, light on colour
 	ink.a = clampf((_unroll(i) - 0.75) / 0.25, 0.0, 1.0)  # the label shows once it has unrolled
 	if ink.a <= 0.0:
 		return
 	var x := r.position.x + ROLLER_W / 2.0 + 10.0
 	if crowned:
-		var b := Vector2(x, mid + 6.0)
 		var cc := Palette.shade(Palette.RIBBON_GREY, 0.35).lerp(pair[1], t)  # the crown takes the accent colour
 		cc.a = ink.a
 		var s := crown_k if i == crown_at else 1.0  # popping in: grows from its middle
-		var o := b + Vector2(7, -6)
 		if s > 0.05:  # too small to triangulate before that
-			draw_colored_polygon(PackedVector2Array([b, b + Vector2(0, -11), b + Vector2(4, -6), b + Vector2(7, -13),
-				b + Vector2(10, -6), b + Vector2(14, -11), b + Vector2(14, 0)].map(func(p: Vector2) -> Vector2: return o + (p - o) * s)), cc)
+			draw_colored_polygon(crown_points(Vector2(x + 7.0, mid), s), cc)
 		x += 18.0
 	if i < _labels.size():
 		draw_string(Palette.FONT_BOLD, Vector2(x, mid + 5.0), str(_labels[i]), HORIZONTAL_ALIGNMENT_LEFT, -1, 15, ink)
+
+## A ribbon's cloth, underside and accent line in `col` / `accent`, only right of `from` (r.position.x: all of it).
+func _ribbon_body(r: Rect2, col: Color, accent: Color, from: float) -> void:
+	var rx := r.end.x
+	var mid := r.position.y + r.size.y / 2.0
+	var notch := minf(10.0, r.size.x)
+	var keep := PackedVector2Array([Vector2(from, r.position.y - 9.0), Vector2(rx + 9.0, r.position.y - 9.0),
+		Vector2(rx + 9.0, r.end.y + 9.0), Vector2(from, r.end.y + 9.0)])
+	var whole := from <= r.position.x
+	var tail := PackedVector2Array([r.position, Vector2(rx, r.position.y), Vector2(rx - notch, mid), Vector2(rx, r.end.y),
+		Vector2(r.position.x, r.end.y)])
+	for p: PackedVector2Array in [tail] if whole else Geometry2D.intersect_polygons(tail, keep):
+		draw_colored_polygon(p, col)
+	var under := Rect2(maxf(r.position.x, from), r.end.y - 5.0, r.end.x - notch - maxf(r.position.x, from), 5.0)
+	if under.size.x > 0.0:
+		draw_rect(under, Palette.shade(col, 0.12))  # soft underside
+	var k := RIB_ACCENT_INSET
+	if r.size.x > ROLLER_W / 2.0 + notch + 2.0 * k:  # the accent line, open at the roller end where the ribbon is wound
+		var line := PackedVector2Array([Vector2(r.position.x, r.position.y + k), Vector2(rx - k, r.position.y + k),
+			Vector2(rx - notch - k, mid), Vector2(rx - k, r.end.y - k), Vector2(r.position.x, r.end.y - k)])
+		for p: PackedVector2Array in [line] if whole else Geometry2D.intersect_polyline_with_polygon(line, keep):
+			draw_polyline(p, accent, RIB_ACCENT_W, true)
 
 ## The right roller's top finial is a bigger ball with a ×: the way out (Esc and P work too).
 func _draw_close(shadow: Color) -> void:

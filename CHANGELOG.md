@@ -7,8 +7,10 @@ and the game shows the latest entry in its "What's new" card.
 ## [Unreleased]
 
 ### Added
-- Finishing a chapter of the park tree has a moment: a warm glow runs over its nodes, "Chapter finished" shows over
-  the sky, its ribbon gets its crown with a pop, and the next chapter's ribbon pops in and opens.
+- Finishing a chapter of the park tree is a celebration: the view pulls out to the whole chapter, a warm glow runs over
+  its nodes, fireworks burst over it and "Chapter finished" shows over the sky. A crown sparkles up in the centre,
+  circles it, flies like a comet to the chapter's ribbon and clicks in. The ribbon's colour drains away, then the next
+  chapter's ribbon pops in and opens.
 
 ### Changed
 - The park tree's chapter ribbons: the current chapter's ribbon shows its strong colour with an accent line along
