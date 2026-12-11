@@ -6,7 +6,6 @@ straight into tickets; Claude sorts the Inbox into bundles when one closes. `./t
 bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 
 ## Now
-- tree — The tree feels finished. Done when: claims, chapter ends, cards and ribbons feel right to the owner. From GATE7 → Tree feel, plus TREE21 and three Inbox items (Needs name, gate repair, show pacing). Plus the claim star and a red glow on the selected node (owner, 2026-12-03).
 
 ## Next
 
@@ -21,8 +20,10 @@ bundle (open tickets go to the Inbox) and moves the first Next bundle up.
 - Tree node card: start it lower (shorter at the top) so the chapter title stays readable while a card is open, e.g. "Your park · chapter locked (preview)" in a peek. (Owner, TF5 review)
 - Claim star: two quick claims can show a wrong ✦ count for ~1 s (the first star sets its stale total on landing); add the node's gets on landing instead of setting a total. (TF7 review)
 - Flight paths as one shared piece: merge TF7's claim-star path (random turns/loops, G1 joins, spin by curvature) and TF3's crown path (lap + C2 Hermite landing) into one pure path lib, "random good path from A to B" with smooth joins (C2), landing eased, never overshooting its target when it starts close; the crown gets TF7's playful turns/loops and spin. (Owner, TF3 review)
+- TREE21 Owner writes the park tree node titles (and quest texts) once 0.8 is done; current names are placeholders (left over from tree)
 
 ## Shipped
+- tree — The tree feels finished (2026-12-11, 10 tickets)
 - ch1 — Chapter 1 for strangers (2026-12-03, 5 tickets)
 - fixes — Playtest fixes from GATE7 (2026-11-30, 5 tickets)
 - 0.8 — The park tree (TREE1–20) (2026-11-30)

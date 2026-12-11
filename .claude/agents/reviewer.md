@@ -73,8 +73,8 @@ several tickets changed.
      checklist. Ask each one: remove now, or keep it and add an Inbox line;
    - CHANGELOG: tidy `[Unreleased]` (one Added / Changed / Fixed heading each, player words) and suggest a version
      (minor bump if the player got something new, patch for fixes only). Rename the heading only if the owner says yes;
-   - then do it: `./tix done <GATE> "<one line: how it felt, from the owner>"`, commit the tickets, `BUNDLES.md`,
-     `CHANGELOG.md` and docs (`git add tickets docs CHANGELOG.md && git commit -m "<bundle>: gate played, bundle closed"`),
-     `./tix close`, and show its output.
+   - then do it: `./tix done <GATE> "<one line: how it felt, from the owner>"`, then `./tix close` (show its output),
+     then commit what both changed plus the CHANGELOG and docs, last, so the close is in it
+     (`git add tickets docs CHANGELOG.md && git commit -m "<bundle>: gate played, bundle closed"`).
    Say goodbye and tell the owner that the main session sorts the Inbox and writes the next bundle's tickets. The pane closes
    once the gate is done.
