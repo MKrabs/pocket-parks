@@ -33,6 +33,10 @@ Parked stays parked.
   review/blocked ticket one by one. A `reviewer` agent (`.claude/agents/reviewer.md`) summarises, opens the demo
   (`./gd demo res://tests/show_<x>.gd`, named on the handoff's `Demo:` line) or draws the logic, asks 1–3
   questions, then approves/rejects/unblocks on the owner's word, and the next ticket comes up.
+- `./review gate` (or the bar's `[play GATE…]` button, shown once every ticket of the Now bundle is done) = the gate
+  window: the checklist ticks live on the left, and on the right the `reviewer` in gate mode walks the owner through it
+  (demos from master, the files several tickets changed, notes → Inbox or a fix ticket), then tidies the CHANGELOG,
+  commits and runs `./tix close`. `./tix gate` prints the gate that is ready, `./review overlaps GATE` the shared files.
 - `./tix board` (Now bundle + its tickets, then what's ahead), `./tix close`, `./tix approve ID` (merges the branch), `./tix reject ID "why"`,
   `./tix unblock ID "answer"`, `./tix done ID` (for human-only tickets).
 - Logs: `tickets/log.txt` (state changes, cost per run), `logs/<ID>-<time>.jsonl`.

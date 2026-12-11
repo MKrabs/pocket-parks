@@ -340,6 +340,11 @@ def main(argv):
         ts = sorted((m for m, _ in all_tickets().values() if m["status"] in ("review", "blocked")),
                     key=lambda m: m.get("since", ""))
         return print("\n".join(m["id"] for m in ts)) or 0
+    if cmd == "gate":  # the Now bundle's gate once everything it waits on is done (./review gate)
+        ts, b = all_tickets(), bundles()
+        g = [i for i, (m, _) in ts.items() if m["status"] == "todo" and m.get("human") == "true" and i.startswith("GATE")
+             and in_bundle(m, b) and all(ts.get(d, ({"status": "?"},))[0]["status"] == "done" for d in m["deps"])]
+        return print(g[0] if g else "") or 0
     if cmd == "status":
         return print(all_tickets()[a[0]][0]["status"]) or 0
     if cmd == "approve" and merge(a[0]):
@@ -354,7 +359,7 @@ def main(argv):
     }
     if cmd in cmds:
         return move(a[0], *cmds[cmd], note)
-    print(__doc__ + "\nusage: tix [board [-w] | kanban [-w] | ready | pending | claim AGENT [ID] | status ID | "
+    print(__doc__ + "\nusage: tix [board [-w] | kanban [-w] | ready | pending | gate | claim AGENT [ID] | status ID | "
           "submit|approve|reject|release|block|unblock|done ID [note] | close | progress]")
     return 1
 

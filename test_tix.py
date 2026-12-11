@@ -62,3 +62,14 @@ short = tix.frame(tix.kanban, len(full) - 1)
 assert not any("Y2" in line for line in short) and any("DONE 1" in line for line in short), short
 assert len(tix.frame(tix.kanban, 3)) == 3
 print("ok")
+
+# gate: the Now bundle's human GATE ticket, only once all its deps are done
+Path(d, "GATEY.md").write_text("---\nid: GATEY\ntitle: g\nstatus: todo\ndeps: Y1, Y2\nparent: y\nhuman: true\n---\nb\n")
+with contextlib.redirect_stdout(io.StringIO()) as out:
+    tix.main(["gate"])
+assert out.getvalue().strip() == "", "Y1 is still doing"
+tix.main(["done", "Y1"])
+with contextlib.redirect_stdout(io.StringIO()) as out:
+    tix.main(["gate"])
+assert out.getvalue().strip() == "GATEY"
+print("gate ok")

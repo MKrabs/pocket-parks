@@ -11,6 +11,10 @@
   ./review prep      start a headless prep (./gd check + a reviewer that writes its review and stops) for every
                      pending ticket that has none for its current commit; the bar and the factory call this.
                      A ticket shows up for review only once its prep is done; then its pane resumes that session.
+  ./review gate      once every ticket of the Now bundle is done: the `gate` window. Left pane = the gate's checklist,
+                     ticked live; right pane = a reviewer in gate mode that walks you through it item by item (demos
+                     from master), points at files several tickets changed, files your notes, then closes the bundle.
+  ./review overlaps GATE  files that two or more of the gate's tickets changed (from their commits on master)
   ./review test      self-check of the bar logic
 
 In the card pane: s = skip this ticket for now, q = stop reviewing.
@@ -144,11 +148,79 @@ def texts():
     return {p.stem: p.read_text() for p in (ROOT / "tickets").glob("*.md")}
 
 
-def banner(ids, groups):
+def overlaps(gid):
+    """{file: [tickets]} for files that two or more of the gate's deps changed, from their "<ID>: ..." commits."""
+    deps = re.search(r"^deps:(.*)$", (ROOT / "tickets" / f"{gid}.md").read_text(), re.M).group(1)
+    seen = {}
+    for tid in [d.strip() for d in deps.split(",") if d.strip()]:
+        for f in set(git("log", "master", "--format=", "--name-only", f"--grep=^{tid}:").split()):
+            if not f.startswith(("tickets/", "docs/", "shots/", "tests/", "CHANGELOG")):  # what the player meets
+                seen.setdefault(f, []).append(tid)
+    return {f: t for f, t in sorted(seen.items()) if len(t) > 1}
+
+
+def gate_card(gid, width):
+    """The gate's checklist as it is right now: ticked lines dim, open ones bold, the count on top."""
+    text = (ROOT / "tickets" / f"{gid}.md").read_text()
+    items = re.findall(r"^- \[(.)\] (.*)$", text, re.M)
+    done = sum(c != " " for c, _ in items)
+    os.system("clear")
+    print(f"\033[1mGATE  {gid}\033[0m  ·  {done}/{len(items)} checked\n")
+    for line in text.partition("## Checklist")[2].splitlines():
+        m = re.match(r"- \[(.)\] (.*)", line)
+        if m:
+            mark = {" ": "○", "x": "\033[2m✓", "!": "\033[31m✗"}.get(m[1], m[1])
+            print(textwrap.fill(m[2], width, initial_indent=f"{mark} ", subsequent_indent="  ") + "\033[0m")
+        elif line.startswith("**"):
+            print("\n" + textwrap.fill(line.replace("**", ""), width))
+    print("\n\033[2m[q] stop (the gate stays open)\033[0m")
+
+
+def gate(gid):
+    """Left pane of the gate window: the live checklist next to a reviewer in gate mode, until the gate is done."""
+    me = os.environ.get("TMUX_PANE", "")
+    demos = {t: demo_cmd(x) for t, x in texts().items() if demo_cmd(x)}
+    deps = [d.strip() for d in re.search(r"^deps:(.*)$", (ROOT / "tickets" / f"{gid}.md").read_text(), re.M)[1].split(",")]
+    ov = overlaps(gid)
+    prompt = (f"GATE: play gate {gid} with the owner (read tickets/{gid}.md and the Gates section of your instructions). "
+              f"Demos from the handoffs, run them from the main checkout: "
+              + "; ".join(f"{t}: ./gd demo {demos[t]}" for t in deps if t in demos)
+              + ". Files several tickets changed: "
+              + ("; ".join(f"{f} ({' '.join(t)})" for f, t in ov.items()) or "none"))
+    pane = tmux("split-window", "-h", "-d", "-l", "68%", "-t", me, "-c", str(ROOT), "-P", "-F", "#{pane_id}",
+                "claude", prompt, "--agent", "reviewer", "-n", f"gate-{gid}", "--permission-mode", "auto")
+    old = termios.tcgetattr(sys.stdin)
+    tty.setcbreak(sys.stdin)
+    try:
+        width = max(30, int(int(tmux("display", "-p", "-t", me, "#{pane_width}") or 90) * 0.32) - 2)
+        while tix("status", gid) != "done" and tmux("display", "-p", "-t", pane, "ok") == "ok":
+            gate_card(gid, width)
+            if getkey(3) == "q":
+                break
+    finally:
+        termios.tcsetattr(sys.stdin, termios.TCSADRAIN, old)
+    if tix("status", gid) == "done":
+        time.sleep(6)  # let the owner read the agent's last lines
+    tmux("kill-pane", "-t", pane)
+
+
+def start_gate():
+    gid = tix("gate")
+    if not gid:
+        return print("no gate ready: the Now bundle still has open tickets") or 1
+    if subprocess.run(["tmux", "has-session", "-t", SESSION], capture_output=True, env=ENV).returncode:
+        return print("no wall running: start ./wall first") or 1
+    if "gate" not in tmux("list-windows", "-t", SESSION, "-F", "#{window_name}").split():
+        tmux("new-window", "-d", "-t", f"{SESSION}:", "-n", "gate", "-c", str(ROOT), str(ROOT / "review"), "gate-loop", gid)
+    tmux("select-window", "-t", f"{SESSION}:gate")
+    return 0
+
+
+def banner(ids, groups, gate=""):
     """Status-bar text: always shown, buttons only when something waits on the owner."""
     out = f"#[bold]◉ reviews open: {len(ids)}#[nobold] "
     if not ids:
-        return out
+        return out + (f" #[range=user|rv_gate][play {gate}]#[norange] " if gate else "")
     out += " #[range=user|rv_next][next]#[norange] "
     if len(ids) == 1:
         return out
@@ -159,12 +231,13 @@ def banner(ids, groups):
 
 def bar():
     prep_all()  # the wall refreshes the bar every 5 s: preps start without anyone asking
-    if "review" in tmux("list-windows", "-t", SESSION, "-F", "#{window_name}").split():
-        return print("#[bold]◉ reviewing#[nobold] ")
+    wins = tmux("list-windows", "-t", SESSION, "-F", "#{window_name}").split()
+    if "review" in wins or "gate" in wins:
+        return print(f"#[bold]◉ {'reviewing' if 'review' in wins else 'playing the gate'}#[nobold] ")
     ids = ready()
     cooking = len(tix("pending").split()) - len(ids)
     prog = tix("progress")  # the Now bundle's bar, e.g. "▶ fixes ▓▓░░░ 2/5"
-    print((f"#[bold]{prog}#[nobold]   " if prog else "") + banner(ids, topics(ids, texts()) if ids else [])
+    print((f"#[bold]{prog}#[nobold]   " if prog else "") + banner(ids, topics(ids, texts()) if ids else [], "" if ids else tix("gate"))
           + (f"(+{cooking} preparing) " if cooking else ""))
 
 
@@ -263,6 +336,7 @@ def test():
     assert banner([], []) == "#[bold]◉ reviews open: 0#[nobold] "
     b = banner(["TREE5", "CATCH1"], [["TREE5", "CATCH1"]])
     one = banner(["A"], [["A"]])
+    assert "rv_gate" in banner([], [], "GATE9") and "[play GATE9]" in banner([], [], "GATE9")  # nothing open: the gate
     assert "rv_next" in one and "rv_all" not in one and "rv_topic" not in one   # one ticket: just [next]
     assert "reviews open: 2" in b and "rv_next" in b and "rv_all" in b and "[topic TREE·2]" in b
     t = {"TREE4": "", "TREE5": "deps: TREE4, CATCH1", "CATCH1": "", "FIX1": "From the GATE6 notes", "GATE6": "",
@@ -290,6 +364,13 @@ if __name__ == "__main__":
         prep_one(*sys.argv[2:5])
     elif cmd == "test":
         test()
+    elif cmd == "gate":
+        sys.exit(start_gate())
+    elif cmd == "gate-loop":
+        gate(sys.argv[2])
+    elif cmd == "overlaps":
+        for f, t in overlaps(sys.argv[2]).items():
+            print(f"{f}  {' '.join(t)}")
     elif cmd in ("next", "all", "topic"):  # bar buttons
         sys.exit(start(cmd))
     elif cmd == "start":
