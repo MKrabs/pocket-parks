@@ -383,15 +383,16 @@ func claim(id: String) -> void:
 	before.cash = sim.money
 	if not sim.tree.claim(id, sim):
 		return
+	var pan0: Vector2 = _pan_home if _pan_home != null and not pin_mode else map.pan  # where closing the card pans back to
 	_close_card()
 	if is_open():
-		_play(id, before, sim.tree)
+		_play(id, before, sim.tree, pan0)
 	else:
 		queue.append({"id": id, "before": before})
 	changed.emit()
 
 ## The claim motion for `id`, from the tree as it was `before` to `after`.
-func _play(id: String, before: ParkTree, after: ParkTree) -> void:
+func _play(id: String, before: ParkTree, after: ParkTree, pan0: Variant = null) -> void:
 	var states := {}
 	for n: String in _dots:
 		states[n] = before.state_of(n)
@@ -400,7 +401,7 @@ func _play(id: String, before: ParkTree, after: ParkTree) -> void:
 	for n: String in _dots:
 		if states[n] != after.state_of(n):
 			r = r.expand(_pos[n])
-	var home: Dictionary = _home if not _home.is_empty() else {"pan": map.pan, "zoom": map.zoom}
+	var home: Dictionary = _home if not _home.is_empty() else {"pan": map.pan if pan0 == null else pan0, "zoom": map.zoom}
 	var to := follow_view(home["pan"], home["zoom"], r.grow(FOLLOW_PAD), Rect2(sky.global_position, sky.size), map._view())
 	if to != home:
 		_home = home
